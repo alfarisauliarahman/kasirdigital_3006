@@ -1,0 +1,4 @@
+storePassword=GANTI_PASSWORD_KEYSTORE
+keyPassword=GANTI_PASSWORD_KEY
+keyAlias=kasirdigital3006
+storeFile=kasirdigital_3006-release.jks

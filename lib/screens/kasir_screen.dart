@@ -142,147 +142,33 @@ class _KasirScreenState extends State<KasirScreen> {
   }
 
   Future<void> _showEditPriceDialog(StoreProduct product) async {
-    final formKey = GlobalKey<FormState>();
-    final priceController = TextEditingController(
-      text: product.salePrice.toString(),
-    );
-    final unitController = TextEditingController(text: product.unitLabel);
-    final colors = context.appColors;
     final storeProvider = context.read<StoreProvider>();
     final cartProvider = context.read<CartProvider>();
     final messenger = ScaffoldMessenger.of(context);
 
-    await showDialog<void>(
+    final updated = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) {
-        var isSaving = false;
-        return StatefulBuilder(
-          builder: (context, setDialogState) {
-            return AlertDialog(
-              backgroundColor: colors.surface,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-                side: BorderSide(color: colors.borderDefault),
-              ),
-              title: Text(
-                'Ubah Harga Barang Toko',
-                style: AppTextStyles.titleCard(colors.textPrimary),
-              ),
-              content: Form(
-                key: formKey,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(
-                      product.name,
-                      style: AppTextStyles.captionMeta(colors.textSecondary),
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      'Harga Jual (Rp)',
-                      style: AppTextStyles.captionMeta(
-                        colors.textPrimary,
-                        weight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    TextFormField(
-                      key: const ValueKey('edit_price_field'),
-                      controller: priceController,
-                      keyboardType: TextInputType.number,
-                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                      style: AppTextStyles.bodyPrice(colors.textPrimary),
-                      validator: (value) {
-                        final parsed = parseRupiah(value ?? '');
-                        if (parsed == null || parsed <= 0) {
-                          return 'Harga jual harus lebih dari Rp0.';
-                        }
-                        return null;
-                      },
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      'Satuan',
-                      style: AppTextStyles.captionMeta(
-                        colors.textPrimary,
-                        weight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    TextFormField(
-                      key: const ValueKey('edit_unit_field'),
-                      controller: unitController,
-                      textInputAction: TextInputAction.done,
-                      validator: (value) {
-                        if (value == null || value.trim().isEmpty) {
-                          return 'Satuan wajib diisi.';
-                        }
-                        return null;
-                      },
-                    ),
-                  ],
-                ),
-              ),
-              actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-              actions: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: isSaving
-                            ? null
-                            : () => Navigator.of(dialogContext).pop(),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: colors.textPrimary,
-                        ),
-                        child: const Text('Batal'),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: FilledButton(
-                        key: const ValueKey('edit_save_button'),
-                        onPressed: isSaving
-                            ? null
-                            : () async {
-                                if (!formKey.currentState!.validate()) return;
-                                setDialogState(() => isSaving = true);
-                                final nextPrice = parseRupiah(
-                                  priceController.text,
-                                )!;
-                                final nextUnit = unitController.text.trim();
-                                final saved = await storeProvider.updateProduct(
-                                  product,
-                                  salePrice: nextPrice,
-                                  unitLabel: nextUnit,
-                                );
-                                cartProvider.syncProduct(saved);
-                                if (!dialogContext.mounted) return;
-                                Navigator.of(dialogContext).pop();
-                                messenger.showSnackBar(
-                                  const SnackBar(
-                                    content: Text('Harga barang diperbarui.'),
-                                  ),
-                                );
-                              },
-                        style: FilledButton.styleFrom(
-                          minimumSize: const Size(0, 48),
-                        ),
-                        child: const Text('Simpan'),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            );
-          },
-        );
-      },
+      builder: (_) => _EditStoreProductDialog(
+        product: product,
+        storeProvider: storeProvider,
+        cartProvider: cartProvider,
+      ),
     );
-
-    priceController.dispose();
-    unitController.dispose();
+    if (updated == true && mounted) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            margin: EdgeInsets.fromLTRB(
+              16,
+              0,
+              16,
+              cartProvider.totalItems > 0 ? 100 : 16,
+            ),
+            content: const Text('Harga barang diperbarui.'),
+          ),
+        );
+    }
   }
 
   @override
@@ -615,6 +501,164 @@ class _StoreProductCard extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _EditStoreProductDialog extends StatefulWidget {
+  const _EditStoreProductDialog({
+    required this.product,
+    required this.storeProvider,
+    required this.cartProvider,
+  });
+
+  final StoreProduct product;
+  final StoreProvider storeProvider;
+  final CartProvider cartProvider;
+
+  @override
+  State<_EditStoreProductDialog> createState() =>
+      _EditStoreProductDialogState();
+}
+
+class _EditStoreProductDialogState extends State<_EditStoreProductDialog> {
+  final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _priceController;
+  late final TextEditingController _unitController;
+  bool _isSaving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _priceController = TextEditingController(
+      text: widget.product.salePrice.toString(),
+    );
+    _unitController = TextEditingController(text: widget.product.unitLabel);
+  }
+
+  @override
+  void dispose() {
+    _priceController.dispose();
+    _unitController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (_isSaving) return;
+    if (!_formKey.currentState!.validate()) return;
+
+    setState(() => _isSaving = true);
+    final nextPrice = parseRupiah(_priceController.text)!;
+    final nextUnit = _unitController.text.trim();
+
+    final saved = await widget.storeProvider.updateProduct(
+      widget.product,
+      salePrice: nextPrice,
+      unitLabel: nextUnit,
+    );
+    widget.cartProvider.syncProduct(saved);
+    if (!mounted) return;
+    Navigator.of(context).pop(true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    return AlertDialog(
+      backgroundColor: colors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: colors.borderDefault),
+      ),
+      title: Text(
+        'Ubah Harga Barang Toko',
+        style: AppTextStyles.titleCard(colors.textPrimary),
+      ),
+      content: SingleChildScrollView(
+        child: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                widget.product.name,
+                style: AppTextStyles.captionMeta(colors.textSecondary),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'Harga Jual (Rp)',
+                style: AppTextStyles.captionMeta(
+                  colors.textPrimary,
+                  weight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 4),
+              TextFormField(
+                key: const ValueKey('edit_price_field'),
+                controller: _priceController,
+                keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                style: AppTextStyles.bodyPrice(colors.textPrimary),
+                validator: (value) {
+                  final parsed = parseRupiah(value ?? '');
+                  if (parsed == null || parsed <= 0) {
+                    return 'Harga jual harus lebih dari Rp0.';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'Satuan',
+                style: AppTextStyles.captionMeta(
+                  colors.textPrimary,
+                  weight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 4),
+              TextFormField(
+                key: const ValueKey('edit_unit_field'),
+                controller: _unitController,
+                textInputAction: TextInputAction.done,
+                validator: (value) {
+                  if (value == null || value.trim().isEmpty) {
+                    return 'Satuan wajib diisi.';
+                  }
+                  return null;
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+      actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      actions: [
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton(
+                onPressed: _isSaving
+                    ? null
+                    : () => Navigator.of(context).pop(false),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: colors.textPrimary,
+                ),
+                child: const Text('Batal'),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: FilledButton(
+                key: const ValueKey('edit_save_button'),
+                onPressed: _isSaving ? null : _submit,
+                style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
+                child: const Text('Simpan'),
+              ),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }

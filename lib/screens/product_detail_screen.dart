@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../models/catalog_product.dart';
+import '../providers/cart_provider.dart';
 import '../providers/store_provider.dart';
 import '../theme/app_theme.dart';
 import '../utils/currency_formatter.dart';
@@ -65,17 +66,19 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     setState(() => _isSaving = true);
 
     final storeProvider = context.read<StoreProvider>();
+    final cartProvider = context.read<CartProvider>();
     final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
     final parsedPrice = parseRupiah(_priceController.text)!;
     final unit = _unitController.text.trim();
 
     try {
-      await storeProvider.importOrUpdateProduct(
+      final saved = await storeProvider.importOrUpdateProduct(
         catalogProduct: widget.product,
         salePrice: parsedPrice,
         unitLabel: unit,
       );
+      cartProvider.syncProduct(saved);
       if (!mounted) return;
       navigator.pop();
       messenger.showSnackBar(

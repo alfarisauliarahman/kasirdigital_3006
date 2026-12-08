@@ -152,4 +152,44 @@ void main() {
     expect(cart.isSaving, false);
     expect(cart.errorMessage, isNotNull);
   });
+
+  test('syncProduct updates matching cart item price and unit while keeping quantity', () {
+    final kopi = _makeProduct(id: 10, name: 'Kopi Susu', salePrice: 12000);
+    cart.addProduct(kopi);
+    cart.addProduct(kopi);
+
+    var notifications = 0;
+    cart.addListener(() => notifications++);
+
+    final updated = kopi.copyWith(
+      name: 'Kopi Susu Gula Aren',
+      salePrice: 15000,
+      unitLabel: 'gelas',
+    );
+    cart.syncProduct(updated);
+
+    expect(notifications, 1);
+    expect(cart.items, hasLength(1));
+    expect(cart.items.first.quantity, 2);
+    expect(cart.items.first.storeProduct.name, 'Kopi Susu Gula Aren');
+    expect(cart.items.first.storeProduct.salePrice, 15000);
+    expect(cart.items.first.storeProduct.unitLabel, 'gelas');
+    expect(cart.items.first.subtotal, 30000);
+    expect(cart.totalAmount, 30000);
+  });
+
+  test('syncProduct ignores absent products and unpersisted products without notifying', () {
+    final kopi = _makeProduct(id: 10, salePrice: 12000);
+    cart.addProduct(kopi);
+
+    var notifications = 0;
+    cart.addListener(() => notifications++);
+
+    cart.syncProduct(_makeProduct(id: 99, catalogId: 'cat-99', salePrice: 20000));
+    cart.syncProduct(_makeProduct(id: null, catalogId: 'cat-0', salePrice: 20000));
+
+    expect(notifications, 0);
+    expect(cart.items, hasLength(1));
+    expect(cart.items.first.storeProduct.salePrice, 12000);
+  });
 }

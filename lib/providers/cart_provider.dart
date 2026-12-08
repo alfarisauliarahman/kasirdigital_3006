@@ -102,6 +102,17 @@ class CartProvider extends ChangeNotifier {
     }
   }
 
+  /// Updates the cached [StoreProduct] snapshot for any matching line item in the cart.
+  void syncProduct(StoreProduct product) {
+    final productId = product.id;
+    if (productId == null) return;
+    final index = _items.indexWhere((item) => item.storeProduct.id == productId);
+    if (index < 0) return;
+    _items[index] = _items[index].copyWith(storeProduct: product);
+    _errorMessage = null;
+    _safeNotify();
+  }
+
   /// Empties the cart.
   void clear() {
     if (_items.isEmpty && _errorMessage == null) return;

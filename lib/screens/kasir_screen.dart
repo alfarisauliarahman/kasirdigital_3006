@@ -85,6 +85,7 @@ class _KasirScreenState extends State<KasirScreen> {
                 const ReceiptDashedDivider(),
                 const SizedBox(height: 12),
                 OutlinedButton.icon(
+                  key: const ValueKey('product_action_edit'),
                   onPressed: () {
                     Navigator.of(sheetContext).pop();
                     _showEditPriceDialog(product);
@@ -147,6 +148,7 @@ class _KasirScreenState extends State<KasirScreen> {
     final unitController = TextEditingController(text: product.unitLabel);
     final colors = context.appColors;
     final storeProvider = context.read<StoreProvider>();
+    final cartProvider = context.read<CartProvider>();
     final messenger = ScaffoldMessenger.of(context);
 
     await showDialog<void>(
@@ -185,6 +187,7 @@ class _KasirScreenState extends State<KasirScreen> {
                     ),
                     const SizedBox(height: 4),
                     TextFormField(
+                      key: const ValueKey('edit_price_field'),
                       controller: priceController,
                       keyboardType: TextInputType.number,
                       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
@@ -207,6 +210,7 @@ class _KasirScreenState extends State<KasirScreen> {
                     ),
                     const SizedBox(height: 4),
                     TextFormField(
+                      key: const ValueKey('edit_unit_field'),
                       controller: unitController,
                       textInputAction: TextInputAction.done,
                       validator: (value) {
@@ -237,6 +241,7 @@ class _KasirScreenState extends State<KasirScreen> {
                     const SizedBox(width: 10),
                     Expanded(
                       child: FilledButton(
+                        key: const ValueKey('edit_save_button'),
                         onPressed: isSaving
                             ? null
                             : () async {
@@ -246,11 +251,12 @@ class _KasirScreenState extends State<KasirScreen> {
                                   priceController.text,
                                 )!;
                                 final nextUnit = unitController.text.trim();
-                                await storeProvider.updateProduct(
+                                final saved = await storeProvider.updateProduct(
                                   product,
                                   salePrice: nextPrice,
                                   unitLabel: nextUnit,
                                 );
+                                cartProvider.syncProduct(saved);
                                 if (!dialogContext.mounted) return;
                                 Navigator.of(dialogContext).pop();
                                 messenger.showSnackBar(

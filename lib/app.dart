@@ -200,7 +200,8 @@ class _AuthenticatedScopeState extends State<_AuthenticatedScope> {
                 ..loadForDate(DateTime.now()),
         ),
         ChangeNotifierProvider<CatalogProvider>(
-          create: (_) => CatalogProvider(api)..loadInitial(),
+          create: (_) =>
+              CatalogProvider(api, cacheRepository: db)..loadInitial(),
         ),
       ],
       child: PopScope(

@@ -117,6 +117,62 @@ class _KatalogScreenState extends State<KatalogScreen> {
               ),
               const SizedBox(height: 10),
             ],
+            if (catalog.isOfflineCache &&
+                catalog.status == CatalogStatus.data) ...[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                child: Container(
+                  key: const ValueKey('catalog_offline_banner'),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: colors.warningTint,
+                    borderRadius: BorderRadius.circular(AppRadii.control),
+                    border: Border.all(color: colors.borderDefault),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.cloud_off_rounded,
+                        size: 18,
+                        color: colors.warning,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Mode offline (data SQLite terakhir)',
+                              style: AppTextStyles.captionMeta(
+                                colors.warning,
+                                weight: FontWeight.w700,
+                              ),
+                            ),
+                            Text(
+                              catalog.offlineNotice ??
+                                  'Periksa internet Anda lalu coba lagi.',
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTextStyles.captionMeta(
+                                colors.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      TextButton(
+                        key: const ValueKey('catalog_offline_retry_button'),
+                        onPressed: catalog.refresh,
+                        child: const Text('Coba Lagi'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
             Expanded(
               child: RefreshIndicator(
                 color: colors.accentPrimary,

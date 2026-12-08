@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../services/auth_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/receipt_dashed_divider.dart';
+import '../widgets/responsive_center.dart';
 import 'register_screen.dart';
 
 /// Sign-in screen matching Figma `01a Login` and `01c Login: Error Kredensial`.
@@ -81,14 +82,20 @@ class _LoginScreenState extends State<LoginScreen> {
           builder: (context, constraints) {
             return SingleChildScrollView(
               padding: const EdgeInsets.all(24),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  minHeight: (constraints.maxHeight - 48).clamp(
-                    0.0,
-                    double.infinity,
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    minHeight: (constraints.maxHeight - 48).clamp(
+                      0.0,
+                      double.infinity,
+                    ),
+                    maxWidth:
+                        constraints.maxWidth >=
+                            ResponsiveBreakpoints.tabletWidth
+                        ? 480
+                        : double.infinity,
                   ),
-                ),
-                child: Column(
+                  child: Column(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -302,6 +309,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                   ],
                 ),
+              ),
               ),
             );
           },

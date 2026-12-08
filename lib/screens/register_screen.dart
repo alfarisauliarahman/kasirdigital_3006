@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../services/auth_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/circular_icon_button.dart';
+import '../widgets/responsive_center.dart';
 
 /// Registration screen matching Figma `01b Daftar Akun`.
 class RegisterScreen extends StatefulWidget {
@@ -94,7 +95,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
             Expanded(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-                child: Column(
+                child: ResponsiveCenter(
+                  maxWidth: 480,
+                  child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(
@@ -262,35 +265,39 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     ),
                   ],
                 ),
+                ),
               ),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  FilledButton(
-                    key: const ValueKey('register_submit_button'),
-                    onPressed: _isSubmitting ? null : _submit,
-                    child: _isSubmitting
-                        ? SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2.5,
-                              color: colors.onAccent,
-                            ),
-                          )
-                        : const Text('Buat Akun'),
-                  ),
-                  const SizedBox(height: 10),
-                  OutlinedButton(
-                    onPressed: _isSubmitting
-                        ? null
-                        : () => Navigator.of(context).maybePop(),
-                    child: const Text('Sudah punya akun? Masuk'),
-                  ),
-                ],
+              child: ResponsiveCenter(
+                maxWidth: 480,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    FilledButton(
+                      key: const ValueKey('register_submit_button'),
+                      onPressed: _isSubmitting ? null : _submit,
+                      child: _isSubmitting
+                          ? SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2.5,
+                                color: colors.onAccent,
+                              ),
+                            )
+                          : const Text('Buat Akun'),
+                    ),
+                    const SizedBox(height: 10),
+                    OutlinedButton(
+                      onPressed: _isSubmitting
+                          ? null
+                          : () => Navigator.of(context).maybePop(),
+                      child: const Text('Sudah punya akun? Masuk'),
+                    ),
+                  ],
+                ),
               ),
             ),
           ],

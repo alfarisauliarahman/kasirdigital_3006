@@ -121,336 +121,409 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   onAction: () => Navigator.of(context).maybePop(),
                 ),
               )
-            else ...[
+            else
               Expanded(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      for (final item in cart.items) ...[
-                        _CheckoutItemTile(
-                          itemKey: ValueKey('cart_item_${item.storeProduct.id}'),
-                          name: item.storeProduct.name,
-                          unitPrice: item.storeProduct.salePrice,
-                          subtotal: item.subtotal,
-                          quantity: item.quantity,
-                          isSaving: cart.isSaving,
-                          onIncrement: item.storeProduct.id == null
-                              ? null
-                              : () => cart.increment(item.storeProduct.id!),
-                          onDecrement:
-                              item.quantity <= 1 ||
-                                  cart.isSaving ||
-                                  item.storeProduct.id == null
-                              ? null
-                              : () => cart.decrement(item.storeProduct.id!),
-                          onRemove: item.storeProduct.id == null
-                              ? null
-                              : () {
-                                  final removedName = item.storeProduct.name;
-                                  cart.removeItem(item.storeProduct.id!);
-                                  ScaffoldMessenger.of(context)
-                                    ..hideCurrentSnackBar()
-                                    ..showSnackBar(
-                                      SnackBar(
-                                        margin: const EdgeInsets.fromLTRB(
-                                          16,
-                                          0,
-                                          16,
-                                          84,
-                                        ),
-                                        content: Text(
-                                          '$removedName dihapus dari keranjang.',
-                                        ),
-                                      ),
-                                    );
-                                },
-                        ),
-                        const SizedBox(height: 10),
-                      ],
-                      Text(
-                        'Geser baris ke kiri untuk menghapus barang',
-                        textAlign: TextAlign.center,
-                        style: AppTextStyles.captionMeta(colors.textSecondary),
-                      ),
-                      const SizedBox(height: 12),
-                      const ReceiptDashedDivider(),
-                      const SizedBox(height: 12),
-                      Container(
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: colors.surface,
-                          borderRadius: BorderRadius.circular(AppRadii.card),
-                          border: Border.all(color: colors.borderDefault),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    'Total Belanja (${cart.totalItems} item)',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: AppTextStyles.bodyMain(
-                                      colors.textSecondary,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                AnimatedSwitcher(
-                                  duration: const Duration(milliseconds: 180),
-                                  child: Text(
-                                    formatRupiah(total),
-                                    key: ValueKey('total-$total'),
-                                    style: AppTextStyles.displayTotal(
-                                      colors.textPrimary,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 14),
-                            Text(
-                              'Uang Diterima (Rp)',
-                              style: AppTextStyles.captionMeta(
-                                colors.textPrimary,
-                                weight: FontWeight.w600,
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    if (constraints.maxWidth >= 720) {
+                      return Row(
+                        key: const ValueKey('checkout_wide_layout'),
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            flex: 6,
+                            child: SingleChildScrollView(
+                              padding: const EdgeInsets.fromLTRB(
+                                16,
+                                8,
+                                10,
+                                16,
                               ),
+                              child: _buildCartItemsSection(colors, cart),
                             ),
-                            const SizedBox(height: 6),
-                            TextField(
-                              key: const ValueKey('checkout_cash_field'),
-                              controller: _cashController,
-                              enabled: !cart.isSaving,
-                              keyboardType: TextInputType.number,
-                              inputFormatters: [
-                                FilteringTextInputFormatter.digitsOnly,
-                              ],
-                              style: AppTextStyles.titleScreen(
-                                isInsufficient
-                                    ? colors.danger
-                                    : colors.textPrimary,
-                              ),
-                              onChanged: (_) =>
-                                  setState(() => _submitError = null),
-                              decoration: InputDecoration(
-                                hintText: 'Masukkan uang tunai (contoh: 50000)',
-                                suffixText: 'IDR',
-                                suffixStyle: AppTextStyles.captionMeta(
-                                  colors.textSecondary,
-                                  weight: FontWeight.w600,
-                                ),
-                                enabledBorder: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(
-                                    AppRadii.control,
-                                  ),
-                                  borderSide: BorderSide(
-                                    color: isInsufficient
-                                        ? colors.danger
-                                        : colors.borderDefault,
-                                  ),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 10),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: OutlinedButton(
-                                    onPressed: cart.isSaving
-                                        ? null
-                                        : () => _setCashAmount(total),
-                                    style: OutlinedButton.styleFrom(
-                                      backgroundColor: colors.canvas,
-                                      foregroundColor: colors.textPrimary,
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 6,
-                                        vertical: 10,
-                                      ),
-                                    ),
-                                    child: const FittedBox(
-                                      fit: BoxFit.scaleDown,
-                                      child: Text('Uang Pas'),
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: OutlinedButton(
-                                    onPressed: cart.isSaving
-                                        ? null
-                                        : () => _setCashAmount(50000),
-                                    style: OutlinedButton.styleFrom(
-                                      backgroundColor: colors.canvas,
-                                      foregroundColor: colors.textPrimary,
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 6,
-                                        vertical: 10,
-                                      ),
-                                    ),
-                                    child: const FittedBox(
-                                      fit: BoxFit.scaleDown,
-                                      child: Text('Rp50.000'),
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: OutlinedButton(
-                                    onPressed: cart.isSaving
-                                        ? null
-                                        : () => _setCashAmount(100000),
-                                    style: OutlinedButton.styleFrom(
-                                      backgroundColor: colors.canvas,
-                                      foregroundColor: colors.textPrimary,
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 6,
-                                        vertical: 10,
-                                      ),
-                                    ),
-                                    child: const FittedBox(
-                                      fit: BoxFit.scaleDown,
-                                      child: Text('Rp100.000'),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 14),
-                            const ReceiptDashedDivider(),
-                            const SizedBox(height: 12),
-                            if (parsedCash == null)
-                              Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      'Kembalian',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: AppTextStyles.bodyMain(
-                                        colors.textSecondary,
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Text(
-                                    'Masukkan nominal',
-                                    style: AppTextStyles.bodyMain(
-                                      colors.textSecondary,
-                                    ),
-                                  ),
-                                ],
-                              )
-                            else if (isInsufficient)
-                              Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      'Uang Kurang',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: AppTextStyles.bodyMain(
-                                        colors.danger,
-                                        weight: FontWeight.w600,
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Text(
-                                    'Kurang ${formatRupiah(total - parsedCash)}',
-                                    style: AppTextStyles.bodyPrice(
-                                      colors.danger,
-                                    ),
-                                  ),
-                                ],
-                              )
-                            else
-                              Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      'Kembalian',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: AppTextStyles.bodyMain(
-                                        colors.accentPrimary,
-                                        weight: FontWeight.w600,
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Text(
-                                    formatRupiah(parsedCash - total),
-                                    style: AppTextStyles.titleScreen(
-                                      colors.accentPrimary,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                          ],
-                        ),
-                      ),
-                      if (_submitError != null) ...[
-                        const SizedBox(height: 12),
-                        Container(
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: colors.surface,
-                            borderRadius: BorderRadius.circular(
-                              AppRadii.control,
-                            ),
-                            border: Border.all(color: colors.danger),
                           ),
-                          child: Text(
-                            _submitError!,
-                            style: AppTextStyles.captionMeta(
-                              colors.danger,
-                              weight: FontWeight.w600,
+                          Expanded(
+                            flex: 5,
+                            child: SingleChildScrollView(
+                              padding: const EdgeInsets.fromLTRB(
+                                10,
+                                8,
+                                16,
+                                16,
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  _buildPaymentSummarySection(
+                                    colors: colors,
+                                    cart: cart,
+                                    parsedCash: parsedCash,
+                                    total: total,
+                                    isInsufficient: isInsufficient,
+                                  ),
+                                  const SizedBox(height: 14),
+                                  _buildSubmitButton(
+                                    colors: colors,
+                                    cart: cart,
+                                    total: total,
+                                    canSubmit: canSubmit,
+                                  ),
+                                ],
+                              ),
                             ),
+                          ),
+                        ],
+                      );
+                    }
+
+                    return Column(
+                      children: [
+                        Expanded(
+                          child: SingleChildScrollView(
+                            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                _buildCartItemsSection(colors, cart),
+                                const SizedBox(height: 12),
+                                const ReceiptDashedDivider(),
+                                const SizedBox(height: 12),
+                                _buildPaymentSummarySection(
+                                  colors: colors,
+                                  cart: cart,
+                                  parsedCash: parsedCash,
+                                  total: total,
+                                  isInsufficient: isInsufficient,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                          child: _buildSubmitButton(
+                            colors: colors,
+                            cart: cart,
+                            total: total,
+                            canSubmit: canSubmit,
                           ),
                         ),
                       ],
-                    ],
-                  ),
+                    );
+                  },
                 ),
               ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                child: SizedBox(
-                  width: double.infinity,
-                  child: FilledButton(
-                    key: const ValueKey('checkout_submit_button'),
-                    onPressed: canSubmit ? _commitSale : null,
-                    child: cart.isSaving
-                        ? SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2.5,
-                              color: colors.onAccent,
-                            ),
-                          )
-                        : Text(
-                            canSubmit
-                                ? 'Bayar Tunai ${formatRupiah(total)}'
-                                : 'Lengkapi Pembayaran Tunai',
-                          ),
-                  ),
-                ),
-              ),
-            ],
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildCartItemsSection(AppColors colors, CartProvider cart) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final item in cart.items) ...[
+          _CheckoutItemTile(
+            itemKey: ValueKey('cart_item_${item.storeProduct.id}'),
+            name: item.storeProduct.name,
+            unitPrice: item.storeProduct.salePrice,
+            subtotal: item.subtotal,
+            quantity: item.quantity,
+            isSaving: cart.isSaving,
+            onIncrement: item.storeProduct.id == null
+                ? null
+                : () => cart.increment(item.storeProduct.id!),
+            onDecrement:
+                item.quantity <= 1 ||
+                    cart.isSaving ||
+                    item.storeProduct.id == null
+                ? null
+                : () => cart.decrement(item.storeProduct.id!),
+            onRemove: item.storeProduct.id == null
+                ? null
+                : () {
+                    final removedName = item.storeProduct.name;
+                    cart.removeItem(item.storeProduct.id!);
+                    ScaffoldMessenger.of(context)
+                      ..hideCurrentSnackBar()
+                      ..showSnackBar(
+                        SnackBar(
+                          margin: const EdgeInsets.fromLTRB(16, 0, 16, 84),
+                          content: Text('$removedName dihapus dari keranjang.'),
+                        ),
+                      );
+                  },
+          ),
+          const SizedBox(height: 10),
+        ],
+        Text(
+          'Geser baris ke kiri untuk menghapus barang',
+          textAlign: TextAlign.center,
+          style: AppTextStyles.captionMeta(colors.textSecondary),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildPaymentSummarySection({
+    required AppColors colors,
+    required CartProvider cart,
+    required int? parsedCash,
+    required int total,
+    required bool isInsufficient,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: colors.surface,
+            borderRadius: BorderRadius.circular(AppRadii.card),
+            border: Border.all(color: colors.borderDefault),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Total Belanja (${cart.totalItems} item)',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyles.bodyMain(colors.textSecondary),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 180),
+                    child: Text(
+                      formatRupiah(total),
+                      key: ValueKey('total-$total'),
+                      style: AppTextStyles.displayTotal(colors.textPrimary),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Text(
+                'Uang Diterima (Rp)',
+                style: AppTextStyles.captionMeta(
+                  colors.textPrimary,
+                  weight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 6),
+              TextField(
+                key: const ValueKey('checkout_cash_field'),
+                controller: _cashController,
+                enabled: !cart.isSaving,
+                keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                style: AppTextStyles.titleScreen(
+                  isInsufficient ? colors.danger : colors.textPrimary,
+                ),
+                onChanged: (_) => setState(() => _submitError = null),
+                decoration: InputDecoration(
+                  hintText: 'Masukkan uang tunai (contoh: 50000)',
+                  suffixText: 'IDR',
+                  suffixStyle: AppTextStyles.captionMeta(
+                    colors.textSecondary,
+                    weight: FontWeight.w600,
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(AppRadii.control),
+                    borderSide: BorderSide(
+                      color: isInsufficient
+                          ? colors.danger
+                          : colors.borderDefault,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: cart.isSaving
+                          ? null
+                          : () => _setCashAmount(total),
+                      style: OutlinedButton.styleFrom(
+                        backgroundColor: colors.canvas,
+                        foregroundColor: colors.textPrimary,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 10,
+                        ),
+                      ),
+                      child: const FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text('Uang Pas'),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: cart.isSaving
+                          ? null
+                          : () => _setCashAmount(50000),
+                      style: OutlinedButton.styleFrom(
+                        backgroundColor: colors.canvas,
+                        foregroundColor: colors.textPrimary,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 10,
+                        ),
+                      ),
+                      child: const FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text('Rp50.000'),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: cart.isSaving
+                          ? null
+                          : () => _setCashAmount(100000),
+                      style: OutlinedButton.styleFrom(
+                        backgroundColor: colors.canvas,
+                        foregroundColor: colors.textPrimary,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 10,
+                        ),
+                      ),
+                      child: const FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text('Rp100.000'),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              const ReceiptDashedDivider(),
+              const SizedBox(height: 12),
+              if (parsedCash == null)
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Kembalian',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTextStyles.bodyMain(colors.textSecondary),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      'Masukkan nominal',
+                      style: AppTextStyles.bodyMain(colors.textSecondary),
+                    ),
+                  ],
+                )
+              else if (isInsufficient)
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Uang Kurang',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTextStyles.bodyMain(
+                          colors.danger,
+                          weight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      'Kurang ${formatRupiah(total - parsedCash)}',
+                      style: AppTextStyles.bodyPrice(colors.danger),
+                    ),
+                  ],
+                )
+              else
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Kembalian',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTextStyles.bodyMain(
+                          colors.accentPrimary,
+                          weight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      formatRupiah(parsedCash - total),
+                      style: AppTextStyles.titleScreen(colors.accentPrimary),
+                    ),
+                  ],
+                ),
+            ],
+          ),
+        ),
+        if (_submitError != null) ...[
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: colors.surface,
+              borderRadius: BorderRadius.circular(AppRadii.control),
+              border: Border.all(color: colors.danger),
+            ),
+            child: Text(
+              _submitError!,
+              style: AppTextStyles.captionMeta(
+                colors.danger,
+                weight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildSubmitButton({
+    required AppColors colors,
+    required CartProvider cart,
+    required int total,
+    required bool canSubmit,
+  }) {
+    return SizedBox(
+      width: double.infinity,
+      child: FilledButton(
+        key: const ValueKey('checkout_submit_button'),
+        onPressed: canSubmit ? _commitSale : null,
+        child: cart.isSaving
+            ? SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2.5,
+                  color: colors.onAccent,
+                ),
+              )
+            : Text(
+                canSubmit
+                    ? 'Bayar Tunai ${formatRupiah(total)}'
+                    : 'Lengkapi Pembayaran Tunai',
+              ),
       ),
     );
   }

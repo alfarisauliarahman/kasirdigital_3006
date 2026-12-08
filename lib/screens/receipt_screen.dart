@@ -8,6 +8,7 @@ import '../utils/currency_formatter.dart';
 import '../utils/date_formatter.dart';
 import '../widgets/circular_icon_button.dart';
 import '../widgets/receipt_dashed_divider.dart';
+import '../widgets/responsive_center.dart';
 
 /// Immutable receipt snapshot view matching Figma `06b Struk`.
 class ReceiptScreen extends StatelessWidget {
@@ -44,7 +45,9 @@ class ReceiptScreen extends StatelessWidget {
             Expanded(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                child: Container(
+                child: ResponsiveCenter(
+                  maxWidth: 520,
+                  child: Container(
                   padding: const EdgeInsets.all(18),
                   decoration: BoxDecoration(
                     color: colors.surface,
@@ -153,18 +156,22 @@ class ReceiptScreen extends StatelessWidget {
                     ],
                   ),
                 ),
+                ),
               ),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-              child: SizedBox(
-                width: double.infinity,
-                child: FilledButton(
-                  key: const ValueKey('receipt_done_button'),
-                  onPressed: () {
-                    Navigator.of(context).popUntil((route) => route.isFirst);
-                  },
-                  child: const Text('Selesai, Kembali ke Kasir'),
+              child: ResponsiveCenter(
+                maxWidth: 520,
+                child: SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    key: const ValueKey('receipt_done_button'),
+                    onPressed: () {
+                      Navigator.of(context).popUntil((route) => route.isFirst);
+                    },
+                    child: const Text('Selesai, Kembali ke Kasir'),
+                  ),
                 ),
               ),
             ),

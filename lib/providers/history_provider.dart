@@ -28,6 +28,14 @@ class HistoryProvider extends ChangeNotifier {
   DateTime get selectedDate => _selectedDate;
   List<SaleTransaction> get sales => List.unmodifiable(_sales);
   int get dailyRevenue => _sales.fold(0, (sum, sale) => sum + sale.total);
+  int get totalItemsSold => _sales.fold(
+    0,
+    (sum, sale) =>
+        sum + sale.items.fold(0, (itemSum, item) => itemSum + item.quantity),
+  );
+  int get averageTransactionAmount =>
+      _sales.isEmpty ? 0 : (dailyRevenue / _sales.length).round();
+  bool get isSelectedToday => _selectedDate == _normalizeDate(DateTime.now());
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
 

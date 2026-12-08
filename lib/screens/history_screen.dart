@@ -7,6 +7,8 @@ import '../theme/app_theme.dart';
 import '../utils/currency_formatter.dart';
 import '../utils/date_formatter.dart';
 import '../widgets/empty_state_view.dart';
+import '../widgets/receipt_dashed_divider.dart';
+import '../widgets/responsive_center.dart';
 import 'receipt_screen.dart';
 
 /// Daily sales history & revenue tab matching Figma `06a Riwayat` and `06c`.
@@ -48,26 +50,51 @@ class HistoryScreen extends StatelessWidget {
 
     return Scaffold(
       body: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Riwayat Penjualan',
-                    style: AppTextStyles.titleScreen(colors.textPrimary),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    'Catatan transaksi lokal tersimpan di SQLite',
-                    style: AppTextStyles.captionMeta(colors.textSecondary),
-                  ),
-                ],
+        child: ResponsiveCenter(
+          maxWidth: 720,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Riwayat Penjualan',
+                            style: AppTextStyles.titleScreen(
+                              colors.textPrimary,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            'Catatan transaksi lokal tersimpan di SQLite',
+                            style: AppTextStyles.captionMeta(
+                              colors.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (!history.isSelectedToday) ...[
+                      const SizedBox(width: 8),
+                      OutlinedButton(
+                        key: const ValueKey('history_today_button'),
+                        onPressed: () => history.loadForDate(DateTime.now()),
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size(0, 36),
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                        ),
+                        child: const Text('Hari Ini'),
+                      ),
+                    ],
+                  ],
+                ),
               ),
-            ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
               child: Container(
@@ -158,6 +185,55 @@ class HistoryScreen extends StatelessWidget {
                         '${history.sales.length} transaksi selesai',
                         style: AppTextStyles.captionMeta(colors.textSecondary),
                       ),
+                      const SizedBox(height: 10),
+                      const ReceiptDashedDivider(),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Total Item Terjual',
+                                  style: AppTextStyles.captionMeta(
+                                    colors.textSecondary,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  '${history.totalItemsSold} item',
+                                  style: AppTextStyles.bodyPrice(
+                                    colors.textPrimary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Rata-rata / Struk',
+                                  style: AppTextStyles.captionMeta(
+                                    colors.textSecondary,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  formatRupiah(
+                                    history.averageTransactionAmount,
+                                  ),
+                                  style: AppTextStyles.bodyPrice(
+                                    colors.textPrimary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
                     ],
                   ),
                 ),
@@ -165,6 +241,7 @@ class HistoryScreen extends StatelessWidget {
             ],
             Expanded(child: _buildBody(context, colors, history)),
           ],
+        ),
         ),
       ),
     );

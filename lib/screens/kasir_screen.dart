@@ -14,6 +14,7 @@ import '../widgets/floating_cart_dock.dart';
 import '../widgets/pos_search_field.dart';
 import '../widgets/product_thumbnail.dart';
 import '../widgets/receipt_dashed_divider.dart';
+import '../widgets/responsive_center.dart';
 import 'checkout_screen.dart';
 
 /// Primary cashier POS tab matching Figma `02 Kasir (POS)`, `02b`, `02c`, and `02d`.
@@ -413,126 +414,207 @@ class _KasirScreenState extends State<KasirScreen> {
       );
     }
 
-    return ListView.separated(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-      itemCount: filtered.length + 1,
-      separatorBuilder: (_, index) => const SizedBox(height: 10),
-      itemBuilder: (context, index) {
-        if (index == filtered.length) {
-          return Padding(
-            padding: const EdgeInsets.only(top: 2),
-            child: Text(
-              'Ketuk atau tahan kartu barang untuk ubah harga atau hapus',
-              textAlign: TextAlign.center,
-              style: AppTextStyles.captionMeta(colors.textSecondary),
-            ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final columns = ResponsiveBreakpoints.kasirGridColumns(
+          constraints.maxWidth,
+        );
+        if (columns == 1) {
+          return ListView.separated(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            itemCount: filtered.length + 1,
+            separatorBuilder: (_, index) => const SizedBox(height: 10),
+            itemBuilder: (context, index) {
+              if (index == filtered.length) {
+                return Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Text(
+                    'Ketuk atau tahan kartu barang untuk ubah harga atau hapus',
+                    textAlign: TextAlign.center,
+                    style: AppTextStyles.captionMeta(colors.textSecondary),
+                  ),
+                );
+              }
+
+              final product = filtered[index];
+              final qty = product.id != null
+                  ? (cartQuantities[product.id!] ?? 0)
+                  : 0;
+
+              return _StoreProductCard(
+                product: product,
+                quantityInCart: qty,
+                onShowActions: () => _showProductActionsSheet(product),
+                onAddToCart: product.id == null
+                    ? null
+                    : () => cart.addProduct(product),
+              );
+            },
           );
         }
 
-        final product = filtered[index];
-        final qty = product.id != null ? (cartQuantities[product.id!] ?? 0) : 0;
-
-        return Material(
-          color: colors.surface,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppRadii.card),
-            side: BorderSide(color: colors.borderDefault),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: () => _showProductActionsSheet(product),
-            onLongPress: () => _showProductActionsSheet(product),
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Row(
-                children: [
-                  ProductThumbnail(
-                    imageUrl: product.imageUrl,
-                    width: 52,
-                    height: 52,
-                    borderRadius: 10,
-                    iconSize: 22,
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          product.name,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTextStyles.bodyMain(
-                            colors.textPrimary,
-                            weight: FontWeight.w600,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          product.sku.isEmpty
-                              ? product.unitLabel
-                              : 'SKU ${product.sku} | ${product.unitLabel}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTextStyles.captionMeta(colors.textSecondary),
-                        ),
-                        const SizedBox(height: 4),
-                        Row(
-                          children: [
-                            Text(
-                              formatRupiah(product.salePrice),
-                              style: AppTextStyles.bodyPrice(
-                                colors.accentPrimary,
-                              ),
-                            ),
-                            if (qty > 0) ...[
-                              const SizedBox(width: 8),
-                              AnimatedSwitcher(
-                                duration: const Duration(milliseconds: 160),
-                                child: Container(
-                                  key: ValueKey('qty-$qty'),
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 2,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: colors.accentPrimary,
-                                    borderRadius: BorderRadius.circular(
-                                      AppRadii.chip,
-                                    ),
-                                  ),
-                                  child: Text(
-                                    '${qty}x',
-                                    style: AppTextStyles.captionMeta(
-                                      colors.onAccent,
-                                      weight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  CircularQuickActionButton(
-                    key: ValueKey('add_to_cart_${product.id}'),
-                    icon: Icons.add_rounded,
-                    backgroundColor: colors.accentTint,
-                    iconColor: colors.accentPrimary,
-                    tooltip: 'Tambah ${product.name} ke keranjang',
-                    onPressed: product.id == null
+        return CustomScrollView(
+          slivers: [
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+              sliver: SliverGrid(
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: columns,
+                  mainAxisSpacing: 10,
+                  crossAxisSpacing: 10,
+                  mainAxisExtent: 108,
+                ),
+                delegate: SliverChildBuilderDelegate((context, index) {
+                  final product = filtered[index];
+                  final qty = product.id != null
+                      ? (cartQuantities[product.id!] ?? 0)
+                      : 0;
+                  return _StoreProductCard(
+                    product: product,
+                    quantityInCart: qty,
+                    onShowActions: () => _showProductActionsSheet(product),
+                    onAddToCart: product.id == null
                         ? null
                         : () => cart.addProduct(product),
-                  ),
-                ],
+                  );
+                }, childCount: filtered.length),
               ),
             ),
-          ),
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                child: Text(
+                  'Ketuk atau tahan kartu barang untuk ubah harga atau hapus',
+                  textAlign: TextAlign.center,
+                  style: AppTextStyles.captionMeta(colors.textSecondary),
+                ),
+              ),
+            ),
+          ],
         );
       },
+    );
+  }
+}
+
+class _StoreProductCard extends StatelessWidget {
+  const _StoreProductCard({
+    required this.product,
+    required this.quantityInCart,
+    required this.onShowActions,
+    required this.onAddToCart,
+  });
+
+  final StoreProduct product;
+  final int quantityInCart;
+  final VoidCallback onShowActions;
+  final VoidCallback? onAddToCart;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    return Material(
+      color: colors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadii.card),
+        side: BorderSide(color: colors.borderDefault),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onShowActions,
+        onLongPress: onShowActions,
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Row(
+            children: [
+              ProductThumbnail(
+                imageUrl: product.imageUrl,
+                width: 52,
+                height: 52,
+                borderRadius: 10,
+                iconSize: 22,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      product.name,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyles.bodyMain(
+                        colors.textPrimary,
+                        weight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      product.sku.isEmpty
+                          ? product.unitLabel
+                          : 'SKU ${product.sku} | ${product.unitLabel}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyles.captionMeta(colors.textSecondary),
+                    ),
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            formatRupiah(product.salePrice),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTextStyles.bodyPrice(
+                              colors.accentPrimary,
+                            ),
+                          ),
+                        ),
+                        if (quantityInCart > 0) ...[
+                          const SizedBox(width: 8),
+                          AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 160),
+                            child: Container(
+                              key: ValueKey('qty-$quantityInCart'),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: colors.accentPrimary,
+                                borderRadius: BorderRadius.circular(
+                                  AppRadii.chip,
+                                ),
+                              ),
+                              child: Text(
+                                '${quantityInCart}x',
+                                style: AppTextStyles.captionMeta(
+                                  colors.onAccent,
+                                  weight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              CircularQuickActionButton(
+                key: ValueKey('add_to_cart_${product.id}'),
+                icon: Icons.add_rounded,
+                backgroundColor: colors.accentTint,
+                iconColor: colors.accentPrimary,
+                tooltip: 'Tambah ${product.name} ke keranjang',
+                onPressed: onAddToCart,
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

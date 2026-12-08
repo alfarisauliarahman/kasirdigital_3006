@@ -9,6 +9,7 @@ import '../utils/currency_formatter.dart';
 import '../widgets/empty_state_view.dart';
 import '../widgets/pos_search_field.dart';
 import '../widgets/product_thumbnail.dart';
+import '../widgets/responsive_center.dart';
 import 'product_detail_screen.dart';
 
 /// Online catalog reference tab matching Figma `03 Katalog (API)`, `03b`, `03c`, `03d`.
@@ -246,47 +247,54 @@ class _KatalogScreenState extends State<KatalogScreen> {
           ),
         );
       case CatalogStatus.data:
-        return NotificationListener<ScrollNotification>(
-          onNotification: (notification) {
-            if (catalog.hasMore &&
-                !catalog.isLoadingMore &&
-                notification.metrics.pixels >=
-                    notification.metrics.maxScrollExtent - 240) {
-              catalog.loadMore();
-            }
-            return false;
-          },
-          child: CustomScrollView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            slivers: [
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                sliver: SliverGrid(
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 2,
-                    mainAxisSpacing: 10,
-                    crossAxisSpacing: 10,
-                    mainAxisExtent: 238,
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            final columns = ResponsiveBreakpoints.catalogGridColumns(
+              constraints.maxWidth,
+            );
+            return NotificationListener<ScrollNotification>(
+              onNotification: (notification) {
+                if (catalog.hasMore &&
+                    !catalog.isLoadingMore &&
+                    notification.metrics.pixels >=
+                        notification.metrics.maxScrollExtent - 240) {
+                  catalog.loadMore();
+                }
+                return false;
+              },
+              child: CustomScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                slivers: [
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                    sliver: SliverGrid(
+                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: columns,
+                        mainAxisSpacing: 10,
+                        crossAxisSpacing: 10,
+                        mainAxisExtent: 238,
+                      ),
+                      delegate: SliverChildBuilderDelegate((context, index) {
+                        final product = catalog.items[index];
+                        final inStore = storeIds.contains(product.id);
+                        return _CatalogProductCard(
+                          product: product,
+                          inStore: inStore,
+                          onTap: () => _openDetail(product),
+                        );
+                      }, childCount: catalog.items.length),
+                    ),
                   ),
-                  delegate: SliverChildBuilderDelegate((context, index) {
-                    final product = catalog.items[index];
-                    final inStore = storeIds.contains(product.id);
-                    return _CatalogProductCard(
-                      product: product,
-                      inStore: inStore,
-                      onTap: () => _openDetail(product),
-                    );
-                  }, childCount: catalog.items.length),
-                ),
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+                      child: _buildPaginationFooter(colors, catalog),
+                    ),
+                  ),
+                ],
               ),
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
-                  child: _buildPaginationFooter(colors, catalog),
-                ),
-              ),
-            ],
-          ),
+            );
+          },
         );
     }
   }

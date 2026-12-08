@@ -133,6 +133,8 @@ class FakeCatalogApi implements CatalogApi {
 class FakeLocalDatabaseRepository implements LocalDatabaseRepository {
   final List<StoreProduct> _products = [];
   final List<SaleTransaction> _sales = [];
+  final Map<int, CatalogPage> _cachedPages = {};
+  List<CatalogCategory> _cachedCategories = const [];
   int _nextProductId = 1;
   int _nextSaleId = 1;
   int _nextSaleItemId = 1;
@@ -140,6 +142,7 @@ class FakeLocalDatabaseRepository implements LocalDatabaseRepository {
   bool shouldFailListProducts = false;
   bool shouldFailSaveProduct = false;
   bool shouldFailSaveSale = false;
+  bool shouldFailCatalogCache = false;
   Object? customSaveSaleError;
 
   int listStoreProductsCalls = 0;
@@ -148,6 +151,10 @@ class FakeLocalDatabaseRepository implements LocalDatabaseRepository {
   int saveCashSaleCalls = 0;
   int listSalesByDateCalls = 0;
   int getReceiptCalls = 0;
+  int saveCatalogPageCacheCalls = 0;
+  int loadCatalogPageCacheCalls = 0;
+  int saveCatalogCategoriesCacheCalls = 0;
+  int loadCatalogCategoriesCacheCalls = 0;
 
   @override
   Future<List<StoreProduct>> listStoreProducts(
@@ -331,6 +338,44 @@ class FakeLocalDatabaseRepository implements LocalDatabaseRepository {
       }
     }
     return null;
+  }
+
+  @override
+  Future<void> saveCatalogPageCache(CatalogPage page) async {
+    saveCatalogPageCacheCalls++;
+    if (shouldFailCatalogCache) {
+      throw StateError('Simulated saveCatalogPageCache failure');
+    }
+    _cachedPages[page.page] = page;
+  }
+
+  @override
+  Future<CatalogPage?> loadCatalogPageCache(int page) async {
+    loadCatalogPageCacheCalls++;
+    if (shouldFailCatalogCache) {
+      throw StateError('Simulated loadCatalogPageCache failure');
+    }
+    return _cachedPages[page];
+  }
+
+  @override
+  Future<void> saveCatalogCategoriesCache(
+    List<CatalogCategory> categories,
+  ) async {
+    saveCatalogCategoriesCacheCalls++;
+    if (shouldFailCatalogCache) {
+      throw StateError('Simulated saveCatalogCategoriesCache failure');
+    }
+    _cachedCategories = List.unmodifiable(categories);
+  }
+
+  @override
+  Future<List<CatalogCategory>> loadCatalogCategoriesCache() async {
+    loadCatalogCategoriesCacheCalls++;
+    if (shouldFailCatalogCache) {
+      throw StateError('Simulated loadCatalogCategoriesCache failure');
+    }
+    return _cachedCategories;
   }
 }
 

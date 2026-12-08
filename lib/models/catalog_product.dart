@@ -70,6 +70,19 @@ class CatalogProduct {
       imageUrl: imageUrl,
     );
   }
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'sku': sku,
+    'name': name,
+    'price': price,
+    'original_price': originalPrice,
+    'currency': currency,
+    'category_key': categoryKey,
+    'category': category,
+    'quantity_text': quantityText,
+    'image_url': imageUrl,
+  };
 }
 
 /// Paginated response envelope from `/pages/{page}.json`.
@@ -133,6 +146,15 @@ class CatalogPage {
       products: List.unmodifiable(products),
     );
   }
+
+  Map<String, dynamic> toJson() => {
+    'page': page,
+    'limit': limit,
+    'total': total,
+    'total_pages': totalPages,
+    'next_page': nextPage,
+    'products': products.map((p) => p.toJson()).toList(growable: false),
+  };
 }
 
 /// Category summary item from `/categories.json`.
@@ -157,6 +179,12 @@ class CatalogCategory {
 
     return CatalogCategory(key: key, name: name, productCount: productCount);
   }
+
+  Map<String, dynamic> toJson() => {
+    'key': key,
+    'name': name,
+    'product_count': productCount,
+  };
 }
 
 String _requireNonEmptyString(Object? value, String field) {

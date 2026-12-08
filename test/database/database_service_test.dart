@@ -1,7 +1,11 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kasirdigital_3006/models/cart_item.dart';
+import 'package:kasirdigital_3006/models/catalog_product.dart';
 import 'package:kasirdigital_3006/models/store_product.dart';
 import 'package:kasirdigital_3006/services/database_service.dart';
+import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 StoreProduct _buildStoreProduct({
@@ -184,5 +188,153 @@ void main() {
     expect(july1Sales.map((s) => s.id), [txJuly1.id]);
     expect(july2Sales.map((s) => s.id), [txJuly2End.id, txJuly2Start.id]);
     expect(july3Sales.map((s) => s.id), [txJuly3.id]);
+  });
+
+  test('saves and loads cached catalog page and categories round-trip', () async {
+    expect(await db.loadCatalogPageCache(1), isNull);
+    expect(await db.loadCatalogCategoriesCache(), isEmpty);
+
+    const page = CatalogPage(
+      page: 1,
+      limit: 20,
+      total: 1,
+      totalPages: 1,
+      nextPage: null,
+      products: [
+        CatalogProduct(
+          id: 'cat-1',
+          sku: '00123',
+          name: 'Teh Botol Sosro 450Ml',
+          price: 5500,
+          originalPrice: 6000,
+          currency: 'IDR',
+          categoryKey: 'minuman',
+          category: 'Minuman',
+          quantityText: ['450 ml'],
+          imageUrl: 'https://example.com/teh.jpg',
+        ),
+      ],
+    );
+    const categories = [
+      CatalogCategory(key: 'minuman', name: 'Minuman', productCount: 120),
+      CatalogCategory(key: 'makanan', name: 'Makanan', productCount: 340),
+    ];
+
+    await db.saveCatalogPageCache(page);
+    await db.saveCatalogCategoriesCache(categories);
+
+    final loadedPage = await db.loadCatalogPageCache(1);
+    expect(loadedPage, isNotNull);
+    expect(loadedPage!.page, 1);
+    expect(loadedPage.products, hasLength(1));
+    expect(loadedPage.products.first.id, 'cat-1');
+    expect(loadedPage.products.first.sku, '00123');
+    expect(loadedPage.products.first.originalPrice, 6000);
+    expect(loadedPage.products.first.quantityText, ['450 ml']);
+
+    final loadedCategories = await db.loadCatalogCategoriesCache();
+    expect(loadedCategories, hasLength(2));
+    expect(loadedCategories.first.key, 'minuman');
+    expect(loadedCategories.last.productCount, 340);
+  });
+
+  test('upgrades v1 SQLite database to v2 while preserving store data', () async {
+    final tempDir = Directory.systemTemp.createTempSync('kasirdigital_v1_');
+    addTearDown(() => tempDir.deleteSync(recursive: true));
+    final dbPath = p.join(tempDir.path, 'legacy_v1.db');
+
+    final legacyDb = await databaseFactoryFfi.openDatabase(
+      dbPath,
+      options: OpenDatabaseOptions(
+        version: 1,
+        onCreate: (dbConn, _) async {
+          await dbConn.execute('''
+            CREATE TABLE store_products (
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              owner_uid TEXT NOT NULL,
+              catalog_product_id TEXT NOT NULL,
+              sku TEXT NOT NULL DEFAULT '',
+              name TEXT NOT NULL,
+              reference_price INTEGER,
+              sale_price INTEGER NOT NULL,
+              unit_label TEXT NOT NULL DEFAULT 'pcs',
+              quantity_label TEXT,
+              image_url TEXT,
+              category_key TEXT,
+              created_at TEXT NOT NULL,
+              updated_at TEXT NOT NULL,
+              UNIQUE(owner_uid, catalog_product_id)
+            )
+          ''');
+          await dbConn.execute('''
+            CREATE TABLE sale_transactions (
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              owner_uid TEXT NOT NULL,
+              created_at TEXT NOT NULL,
+              total INTEGER NOT NULL,
+              amount_paid INTEGER NOT NULL,
+              change_amount INTEGER NOT NULL
+            )
+          ''');
+          await dbConn.execute('''
+            CREATE TABLE sale_items (
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              transaction_id INTEGER NOT NULL,
+              store_product_id INTEGER,
+              catalog_product_id TEXT,
+              name_snapshot TEXT NOT NULL,
+              sku_snapshot TEXT,
+              unit_label_snapshot TEXT NOT NULL,
+              unit_price INTEGER NOT NULL,
+              quantity INTEGER NOT NULL,
+              subtotal INTEGER NOT NULL
+            )
+          ''');
+        },
+      ),
+    );
+    await legacyDb.insert('store_products', {
+      'owner_uid': 'uid-legacy',
+      'catalog_product_id': 'cat-legacy',
+      'sku': '00777',
+      'name': 'Produk V1',
+      'reference_price': 4500,
+      'sale_price': 5000,
+      'unit_label': 'pcs',
+      'created_at': DateTime.utc(2026, 5, 1).toIso8601String(),
+      'updated_at': DateTime.utc(2026, 5, 1).toIso8601String(),
+    });
+    await legacyDb.close();
+
+    final upgradedService = SqfliteDatabaseService(
+      databaseFactory: databaseFactoryFfi,
+      databasePath: dbPath,
+    );
+    addTearDown(upgradedService.close);
+
+    final preserved = await upgradedService.listStoreProducts('uid-legacy');
+    expect(preserved, hasLength(1));
+    expect(preserved.first.name, 'Produk V1');
+    expect(preserved.first.sku, '00777');
+
+    await upgradedService.saveCatalogPageCache(
+      const CatalogPage(
+        page: 1,
+        limit: 20,
+        total: 1,
+        totalPages: 1,
+        products: [
+          CatalogProduct(
+            id: 'cached-v2',
+            sku: '00888',
+            name: 'Produk Cache V2',
+            price: 9000,
+            currency: 'IDR',
+          ),
+        ],
+      ),
+    );
+    final loadedCache = await upgradedService.loadCatalogPageCache(1);
+    expect(loadedCache?.products.first.name, 'Produk Cache V2');
   });
 }

@@ -1,11 +1,14 @@
+import 'dart:convert';
+
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
 import '../models/cart_item.dart';
+import '../models/catalog_product.dart';
 import '../models/sale_transaction.dart';
 import '../models/store_product.dart';
 
-/// Persistence contract for user-owned store products and cash transactions.
+/// Persistence contract for user-owned store products, receipts, and catalog cache.
 abstract class LocalDatabaseRepository {
   Future<List<StoreProduct>> listStoreProducts(
     String ownerUid, {
@@ -34,6 +37,14 @@ abstract class LocalDatabaseRepository {
   );
 
   Future<SaleTransaction?> getReceipt(String ownerUid, int saleId);
+
+  Future<void> saveCatalogPageCache(CatalogPage page);
+
+  Future<CatalogPage?> loadCatalogPageCache(int page);
+
+  Future<void> saveCatalogCategoriesCache(List<CatalogCategory> categories);
+
+  Future<List<CatalogCategory>> loadCatalogCategoriesCache();
 }
 
 /// SQLite-backed [LocalDatabaseRepository] using `sqflite`.
@@ -44,7 +55,8 @@ class SqfliteDatabaseService implements LocalDatabaseRepository {
   });
 
   static const String databaseName = 'kasir_digital_3006.db';
-  static const int databaseVersion = 1;
+  static const int databaseVersion = 2;
+  static const String _catalogCategoriesCacheKey = 'categories';
 
   final DatabaseFactory? _databaseFactory;
   final String? _databasePath;
@@ -127,12 +139,28 @@ class SqfliteDatabaseService implements LocalDatabaseRepository {
           await db.execute(
             'CREATE INDEX idx_items_store_product ON sale_items(store_product_id)',
           );
+          await _createCatalogCacheTable(db);
+        },
+        onUpgrade: (db, oldVersion, newVersion) async {
+          if (oldVersion < 2) {
+            await _createCatalogCacheTable(db);
+          }
         },
       ),
     );
 
     _db = db;
     return db;
+  }
+
+  Future<void> _createCatalogCacheTable(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS catalog_cache (
+        cache_key TEXT PRIMARY KEY,
+        payload_json TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      )
+    ''');
   }
 
   /// Closes the underlying SQLite connection (used primarily in tests).
@@ -471,5 +499,90 @@ class SqfliteDatabaseService implements LocalDatabaseRepository {
       headerRows.first,
       items: itemRows.map(SaleItem.fromMap).toList(),
     );
+  }
+
+  @override
+  Future<void> saveCatalogPageCache(CatalogPage page) async {
+    final db = await _getDb();
+    await db.insert(
+      'catalog_cache',
+      {
+        'cache_key': 'page_${page.page}',
+        'payload_json': jsonEncode(page.toJson()),
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      },
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
+  @override
+  Future<CatalogPage?> loadCatalogPageCache(int page) async {
+    if (page < 1) return null;
+    final db = await _getDb();
+    final rows = await db.query(
+      'catalog_cache',
+      columns: const ['payload_json'],
+      where: 'cache_key = ?',
+      whereArgs: ['page_$page'],
+      limit: 1,
+    );
+    if (rows.isEmpty) return null;
+
+    try {
+      final raw = rows.first['payload_json'];
+      if (raw is! String) return null;
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map<String, dynamic>) return null;
+      return CatalogPage.fromJson(decoded);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Future<void> saveCatalogCategoriesCache(
+    List<CatalogCategory> categories,
+  ) async {
+    final db = await _getDb();
+    await db.insert(
+      'catalog_cache',
+      {
+        'cache_key': _catalogCategoriesCacheKey,
+        'payload_json': jsonEncode(
+          categories.map((c) => c.toJson()).toList(growable: false),
+        ),
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      },
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
+  @override
+  Future<List<CatalogCategory>> loadCatalogCategoriesCache() async {
+    final db = await _getDb();
+    final rows = await db.query(
+      'catalog_cache',
+      columns: const ['payload_json'],
+      where: 'cache_key = ?',
+      whereArgs: [_catalogCategoriesCacheKey],
+      limit: 1,
+    );
+    if (rows.isEmpty) return const [];
+
+    try {
+      final raw = rows.first['payload_json'];
+      if (raw is! String) return const [];
+      final decoded = jsonDecode(raw);
+      if (decoded is! List<dynamic>) return const [];
+      final result = <CatalogCategory>[];
+      for (final item in decoded) {
+        if (item is Map<String, dynamic>) {
+          result.add(CatalogCategory.fromJson(item));
+        }
+      }
+      return List.unmodifiable(result);
+    } catch (_) {
+      return const [];
+    }
   }
 }

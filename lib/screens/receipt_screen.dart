@@ -8,9 +8,10 @@ import '../utils/currency_formatter.dart';
 import '../utils/date_formatter.dart';
 import '../widgets/circular_icon_button.dart';
 import '../widgets/receipt_dashed_divider.dart';
+import '../widgets/receipt_share_helper.dart';
 import '../widgets/responsive_center.dart';
 
-/// Immutable receipt snapshot view matching Figma `06b Struk`.
+/// Immutable thermal receipt view matching POS v4 (`05 Struk Minimarket`).
 class ReceiptScreen extends StatelessWidget {
   const ReceiptScreen({super.key, required this.transaction});
 
@@ -24,30 +25,49 @@ class ReceiptScreen extends StatelessWidget {
     );
 
     return Scaffold(
-      body: SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-              child: Row(
-                children: [
-                  const CircularBackButton(),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      'Struk Transaksi',
-                      style: AppTextStyles.titleScreen(colors.textPrimary),
-                    ),
-                  ),
-                ],
+      body: Column(
+        children: [
+          Container(
+            padding: EdgeInsets.fromLTRB(
+              16,
+              MediaQuery.paddingOf(context).top + 8,
+              16,
+              14,
+            ),
+            decoration: BoxDecoration(
+              color: colors.registerBlue,
+              borderRadius: const BorderRadius.vertical(
+                bottom: Radius.circular(20),
               ),
             ),
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                child: ResponsiveCenter(
-                  maxWidth: 520,
-                  child: Container(
+            child: Row(
+              children: [
+                const CircularBackButton(),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Struk Transaksi',
+                        style: AppTextStyles.titleScreen(Colors.white),
+                      ),
+                      Text(
+                        'Status: Lunas · Pembayaran Selesai',
+                        style: AppTextStyles.captionMeta(colors.registerSubtext),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+              child: ResponsiveCenter(
+                maxWidth: 520,
+                child: Container(
                   padding: const EdgeInsets.all(18),
                   decoration: BoxDecoration(
                     color: colors.surface,
@@ -59,12 +79,21 @@ class ReceiptScreen extends StatelessWidget {
                     children: [
                       Column(
                         children: [
-                          Icon(
-                            Icons.check_circle_rounded,
-                            size: 36,
-                            color: colors.accentPrimary,
+                          Container(
+                            width: 52,
+                            height: 52,
+                            decoration: BoxDecoration(
+                              color: colors.actionGreenSoft,
+                              shape: BoxShape.circle,
+                            ),
+                            alignment: Alignment.center,
+                            child: Icon(
+                              Icons.check_circle_rounded,
+                              size: 34,
+                              color: colors.actionGreen,
+                            ),
                           ),
-                          const SizedBox(height: 6),
+                          const SizedBox(height: 8),
                           Text(
                             'Pembayaran Berhasil',
                             style: AppTextStyles.titleScreen(
@@ -145,38 +174,62 @@ class ReceiptScreen extends StatelessWidget {
                       _SummaryRow(
                         label: 'Kembalian',
                         labelStyle: AppTextStyles.bodyMain(
-                          colors.accentPrimary,
+                          colors.actionGreenText,
                           weight: FontWeight.w700,
                         ),
                         value: formatRupiah(transaction.changeAmount),
                         valueStyle: AppTextStyles.bodyPrice(
-                          colors.accentPrimary,
+                          colors.actionGreenText,
                         ),
                       ),
                     ],
                   ),
                 ),
-                ),
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+          ),
+          SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
               child: ResponsiveCenter(
                 maxWidth: 520,
-                child: SizedBox(
-                  width: double.infinity,
-                  child: FilledButton(
-                    key: const ValueKey('receipt_done_button'),
-                    onPressed: () {
-                      Navigator.of(context).popUntil((route) => route.isFirst);
-                    },
-                    child: const Text('Selesai, Kembali ke Kasir'),
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    OutlinedButton.icon(
+                      key: const ValueKey('receipt_copy_button'),
+                      onPressed: () => copyReceiptToClipboard(
+                        context,
+                        transaction: transaction,
+                        storeName: storeName,
+                      ),
+                      icon: const Icon(Icons.content_copy_rounded, size: 17),
+                      label: const Text('Salin Struk'),
+                      style: OutlinedButton.styleFrom(
+                        backgroundColor: colors.accentTint,
+                        foregroundColor: colors.accentTintText,
+                        side: BorderSide.none,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    FilledButton(
+                      key: const ValueKey('receipt_done_button'),
+                      onPressed: () {
+                        Navigator.of(context).popUntil((route) => route.isFirst);
+                      },
+                      style: FilledButton.styleFrom(
+                        backgroundColor: colors.registerBlue,
+                        foregroundColor: Colors.white,
+                      ),
+                      child: const Text('Selesai, Kembali ke Kasir'),
+                    ),
+                  ],
                 ),
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

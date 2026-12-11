@@ -10,6 +10,7 @@ import '../widgets/empty_state_view.dart';
 import '../widgets/pos_search_field.dart';
 import '../widgets/product_thumbnail.dart';
 import '../widgets/responsive_center.dart';
+import 'barcode_scanner_screen.dart';
 import 'product_detail_screen.dart';
 
 /// Online catalog reference tab matching Figma `03 Katalog (API)`, `03b`, `03c`, `03d`.
@@ -50,6 +51,22 @@ class _KatalogScreenState extends State<KatalogScreen> {
     }
   }
 
+  Future<void> _scanBarcodeIntoSearch(CatalogProvider catalog) async {
+    final scanned = await Navigator.of(context).push<String>(
+      MaterialPageRoute<String>(
+        builder: (_) => const BarcodeScannerScreen(lookupOnly: true),
+      ),
+    );
+    if (scanned != null && scanned.trim().isNotEmpty && mounted) {
+      final code = scanned.trim();
+      _searchController.text = code;
+      _searchController.selection = TextSelection.collapsed(
+        offset: code.length,
+      );
+      catalog.onSearchChanged(code);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
@@ -64,18 +81,63 @@ class _KatalogScreenState extends State<KatalogScreen> {
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              child: Row(
                 children: [
-                  Text(
-                    'Katalog Referensi',
-                    style: AppTextStyles.titleScreen(colors.textPrimary),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Katalog Produk',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTextStyles.titleScreen(colors.textPrimary),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '27.107 produk ritel Indonesia',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTextStyles.captionMeta(colors.textSecondary),
+                        ),
+                      ],
+                    ),
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    '27.107 produk ritel Indonesia',
-                    style: AppTextStyles.captionMeta(colors.textSecondary),
-                  ),
+                  if (!catalog.isOfflineCache &&
+                      catalog.status == CatalogStatus.data) ...[
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: colors.actionGreenSoft,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 7,
+                            height: 7,
+                            decoration: BoxDecoration(
+                              color: colors.actionGreen,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                          const SizedBox(width: 5),
+                          Text(
+                            'API Aktif',
+                            style: AppTextStyles.captionMeta(
+                              colors.actionGreenText,
+                              weight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -89,6 +151,8 @@ class _KatalogScreenState extends State<KatalogScreen> {
                   _searchController.clear();
                   catalog.onSearchChanged('');
                 },
+                scanButtonKey: const ValueKey('katalog_scan_button'),
+                onScanPressed: () => _scanBarcodeIntoSearch(catalog),
               ),
             ),
             if (catalog.categories.isNotEmpty) ...[
@@ -451,7 +515,7 @@ class _CatalogProductCard extends StatelessWidget {
                   height: 24,
                   padding: const EdgeInsets.symmetric(horizontal: 8),
                   decoration: BoxDecoration(
-                    color: colors.accentTint,
+                    color: colors.actionGreenSoft,
                     borderRadius: BorderRadius.circular(AppRadii.chip),
                   ),
                   child: Row(
@@ -460,13 +524,13 @@ class _CatalogProductCard extends StatelessWidget {
                       Icon(
                         Icons.check_circle_rounded,
                         size: 13,
-                        color: colors.accentTintText,
+                        color: colors.actionGreenText,
                       ),
                       const SizedBox(width: 4),
                       Text(
                         'Di Toko',
                         style: AppTextStyles.captionMeta(
-                          colors.accentTintText,
+                          colors.actionGreenText,
                           weight: FontWeight.w700,
                         ),
                       ),

@@ -206,32 +206,6 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                     ),
                     const SizedBox(height: 14),
                     Container(
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: colors.warningTint,
-                        borderRadius: BorderRadius.circular(AppRadii.card),
-                        border: Border.all(color: colors.borderDefault),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Harga Referensi Katalog (Bukan Harga Jual Toko)',
-                            style: AppTextStyles.captionMeta(
-                              colors.warning,
-                              weight: FontWeight.w600,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            formatRupiah(product.price),
-                            style: AppTextStyles.titleScreen(colors.warning),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    Container(
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
                         color: colors.surface,
@@ -337,6 +311,44 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                                 ),
                               ],
                             ),
+                            if (product.price > 0) ...[
+                              const SizedBox(height: 12),
+                              Text(
+                                'Saran Harga Cepat',
+                                style: AppTextStyles.captionMeta(
+                                  colors.textSecondary,
+                                  weight: FontWeight.w600,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 8,
+                                children: [
+                                  for (final suggestion in <int>{
+                                    product.price,
+                                    product.price + 500,
+                                    product.price + 1000,
+                                    product.price + 2000,
+                                  })
+                                    ActionChip(
+                                      label: Text(formatRupiah(suggestion)),
+                                      backgroundColor: colors.subtle,
+                                      side: BorderSide(
+                                        color: colors.borderDefault,
+                                      ),
+                                      labelStyle: AppTextStyles.captionMeta(
+                                        colors.textPrimary,
+                                        weight: FontWeight.w700,
+                                      ),
+                                      onPressed: () {
+                                        _priceController.text = suggestion
+                                            .toString();
+                                      },
+                                    ),
+                                ],
+                              ),
+                            ],
                           ],
                         ),
                       ),
@@ -352,13 +364,17 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                 child: FilledButton(
                   key: const ValueKey('detail_save_button'),
                   onPressed: _isSaving ? null : _save,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: colors.registerBlue,
+                    foregroundColor: Colors.white,
+                  ),
                   child: _isSaving
-                      ? SizedBox(
+                      ? const SizedBox(
                           width: 20,
                           height: 20,
                           child: CircularProgressIndicator(
                             strokeWidth: 2.5,
-                            color: colors.onAccent,
+                            color: Colors.white,
                           ),
                         )
                       : Text(

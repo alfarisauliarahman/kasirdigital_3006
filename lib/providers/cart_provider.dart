@@ -5,7 +5,26 @@ import '../models/sale_transaction.dart';
 import '../models/store_product.dart';
 import '../services/database_service.dart';
 
-/// Manages the active POS cart and atomic cash checkout persistence.
+/// Immutable parked customer order created via `Tahan`.
+class HeldOrder {
+  const HeldOrder({
+    required this.id,
+    required this.label,
+    required this.createdAt,
+    required this.items,
+  });
+
+  final String id;
+  final String label;
+  final DateTime createdAt;
+  final List<CartItem> items;
+
+  int get totalItems => items.fold(0, (sum, item) => sum + item.quantity);
+
+  int get totalAmount => items.fold(0, (sum, item) => sum + item.subtotal);
+}
+
+/// Manages the active POS cart, held transactions, and atomic checkout persistence.
 class CartProvider extends ChangeNotifier {
   CartProvider({
     required this._db,
@@ -16,11 +35,18 @@ class CartProvider extends ChangeNotifier {
   final String _ownerUid;
 
   final List<CartItem> _items = [];
+  final List<HeldOrder> _heldOrders = [];
+  int? _lastAddedProductId;
+  int _heldSequence = 0;
   bool _isSaving = false;
   String? _errorMessage;
   bool _disposed = false;
 
   List<CartItem> get items => List.unmodifiable(_items);
+
+  List<HeldOrder> get heldOrders => List.unmodifiable(_heldOrders);
+
+  int? get lastAddedProductId => _lastAddedProductId;
 
   int get totalItems => _items.fold(0, (sum, item) => sum + item.quantity);
 
@@ -50,6 +76,7 @@ class CartProvider extends ChangeNotifier {
     }
 
     _errorMessage = null;
+    _lastAddedProductId = productId;
     final index = _items.indexWhere((item) => item.storeProduct.id == productId);
     if (index >= 0) {
       final existing = _items[index];
@@ -70,6 +97,7 @@ class CartProvider extends ChangeNotifier {
     );
     if (index < 0) return;
     _errorMessage = null;
+    _lastAddedProductId = storeProductId;
     _items[index] = _items[index].copyWith(
       quantity: _items[index].quantity + 1,
     );
@@ -86,6 +114,9 @@ class CartProvider extends ChangeNotifier {
     final currentQty = _items[index].quantity;
     if (currentQty <= 1) {
       _items.removeAt(index);
+      if (_lastAddedProductId == storeProductId) {
+        _lastAddedProductId = null;
+      }
     } else {
       _items[index] = _items[index].copyWith(quantity: currentQty - 1);
     }
@@ -97,6 +128,9 @@ class CartProvider extends ChangeNotifier {
     final removedCount = _items.length;
     _items.removeWhere((item) => item.storeProduct.id == storeProductId);
     if (_items.length != removedCount) {
+      if (_lastAddedProductId == storeProductId) {
+        _lastAddedProductId = null;
+      }
       _errorMessage = null;
       _safeNotify();
     }
@@ -113,10 +147,69 @@ class CartProvider extends ChangeNotifier {
     _safeNotify();
   }
 
+  /// Parks the active cart into [heldOrders] and clears the active register.
+  HeldOrder? holdCurrentCart({String? note}) {
+    if (_items.isEmpty) return null;
+    _heldSequence++;
+    final label = (note != null && note.trim().isNotEmpty)
+        ? note.trim()
+        : 'Antrean $_heldSequence';
+    final held = HeldOrder(
+      id: 'held-${DateTime.now().microsecondsSinceEpoch}-$_heldSequence',
+      label: label,
+      createdAt: DateTime.now(),
+      items: List<CartItem>.unmodifiable(_items),
+    );
+    _heldOrders.insert(0, held);
+    _items.clear();
+    _lastAddedProductId = null;
+    _errorMessage = null;
+    _safeNotify();
+    return held;
+  }
+
+  /// Restores a held order into the active cart, parking any current cart first.
+  void resumeHeldOrder(String id) {
+    final index = _heldOrders.indexWhere((order) => order.id == id);
+    if (index < 0) return;
+    final target = _heldOrders.removeAt(index);
+    if (_items.isNotEmpty) {
+      _heldSequence++;
+      _heldOrders.add(
+        HeldOrder(
+          id: 'held-${DateTime.now().microsecondsSinceEpoch}-$_heldSequence',
+          label: 'Antrean $_heldSequence',
+          createdAt: DateTime.now(),
+          items: List<CartItem>.unmodifiable(_items),
+        ),
+      );
+    }
+    _items
+      ..clear()
+      ..addAll(target.items);
+    _lastAddedProductId = target.items.isNotEmpty
+        ? target.items.first.storeProduct.id
+        : null;
+    _errorMessage = null;
+    _safeNotify();
+  }
+
+  /// Deletes a held order without restoring it to the active cart.
+  void deleteHeldOrder(String id) {
+    final before = _heldOrders.length;
+    _heldOrders.removeWhere((order) => order.id == id);
+    if (_heldOrders.length != before) {
+      _safeNotify();
+    }
+  }
+
   /// Empties the cart.
   void clear() {
-    if (_items.isEmpty && _errorMessage == null) return;
+    if (_items.isEmpty && _errorMessage == null && _lastAddedProductId == null) {
+      return;
+    }
     _items.clear();
+    _lastAddedProductId = null;
     _errorMessage = null;
     _safeNotify();
   }
@@ -149,6 +242,7 @@ class CartProvider extends ChangeNotifier {
       );
       if (!_disposed) {
         _items.clear();
+        _lastAddedProductId = null;
         _isSaving = false;
         _errorMessage = null;
         _safeNotify();

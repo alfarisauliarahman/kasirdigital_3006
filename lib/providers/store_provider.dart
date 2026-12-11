@@ -90,6 +90,70 @@ class StoreProvider extends ChangeNotifier {
     return null;
   }
 
+  /// Finds a loaded store product matching barcode / [rawSku], if present.
+  StoreProduct? findBySku(String rawSku) {
+    final trimmed = rawSku.trim().toLowerCase();
+    if (trimmed.isEmpty) return null;
+    for (final product in _items) {
+      if (product.sku.trim().toLowerCase() == trimmed) {
+        return product;
+      }
+    }
+    final normalized = trimmed.replaceAll(RegExp(r'[^a-z0-9]'), '');
+    if (normalized.isEmpty) return null;
+    for (final product in _items) {
+      final candidate = product.sku
+          .trim()
+          .toLowerCase()
+          .replaceAll(RegExp(r'[^a-z0-9]'), '');
+      if (candidate == normalized) {
+        return product;
+      }
+    }
+    return null;
+  }
+
+  /// Creates and persists a manual store product not originating from online catalog.
+  Future<StoreProduct> createManualProduct({
+    required String name,
+    required int salePrice,
+    String sku = '',
+    String unitLabel = 'pcs',
+    String? categoryKey,
+  }) async {
+    final trimmedName = name.trim();
+    if (trimmedName.isEmpty) {
+      throw ArgumentError.value(name, 'name', 'Must not be empty');
+    }
+    if (salePrice <= 0) {
+      throw ArgumentError.value(salePrice, 'salePrice', 'Must be positive');
+    }
+    final trimmedUnit = unitLabel.trim().isEmpty ? 'pcs' : unitLabel.trim();
+    final now = DateTime.now().toUtc();
+    final resolvedSku = sku.trim().isEmpty
+        ? 'MNL-${(now.millisecondsSinceEpoch % 100000).toString().padLeft(5, '0')}'
+        : sku.trim();
+
+    final draft = StoreProduct(
+      ownerUid: _ownerUid,
+      catalogProductId: 'manual-${now.microsecondsSinceEpoch}',
+      sku: resolvedSku,
+      name: trimmedName,
+      salePrice: salePrice,
+      unitLabel: trimmedUnit,
+      categoryKey: categoryKey,
+      createdAt: now,
+      updatedAt: now,
+    );
+
+    final saved = await _db.saveStoreProduct(draft);
+    if (!_disposed) {
+      _upsertInMemory(saved);
+      _safeNotify();
+    }
+    return saved;
+  }
+
   /// Imports a catalog product into the user's store or updates it if present.
   Future<StoreProduct> importOrUpdateProduct({
     required CatalogProduct catalogProduct,

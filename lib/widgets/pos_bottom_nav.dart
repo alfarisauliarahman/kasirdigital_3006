@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
 
-/// Four-tab POS bottom navigation bar with active `rounded 14px` pill indicator.
+/// Four-tab POS bottom navigation bar with full-tab active highlight matching POS v4.
 class PosBottomNav extends StatelessWidget {
   const PosBottomNav({
     super.key,
@@ -23,6 +23,7 @@ class PosBottomNav extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return DecoratedBox(
       decoration: BoxDecoration(
         color: colors.surface,
@@ -32,58 +33,70 @@ class PosBottomNav extends StatelessWidget {
         top: false,
         child: SizedBox(
           height: 72,
-          child: Row(
-            children: List.generate(_destinations.length, (index) {
-              final item = _destinations[index];
-              final isSelected = index == currentIndex;
-              final fgColor = isSelected
-                  ? colors.accentPrimary
-                  : colors.textSecondary;
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+            child: Row(
+              children: List.generate(_destinations.length, (index) {
+                final item = _destinations[index];
+                final isSelected = index == currentIndex;
+                final fgColor = isSelected
+                    ? (isDark ? colors.accentPrimary : colors.registerBlue)
+                    : colors.textSecondary;
 
-              return Expanded(
-                child: Semantics(
-                  button: true,
-                  selected: isSelected,
-                  label: item.label,
-                  child: InkWell(
-                    onTap: () => onChanged(index),
-                    child: SizedBox(
-                      height: 60,
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          AnimatedContainer(
+                return Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 2),
+                    child: Semantics(
+                      button: true,
+                      selected: isSelected,
+                      label: item.label,
+                      child: Material(
+                        color: Colors.transparent,
+                        borderRadius: BorderRadius.circular(12),
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          onTap: () => onChanged(index),
+                          child: AnimatedContainer(
                             duration: const Duration(milliseconds: 180),
-                            height: 28,
-                            padding: const EdgeInsets.symmetric(horizontal: 14),
+                            height: 60,
                             decoration: BoxDecoration(
                               color: isSelected
                                   ? colors.accentTint
                                   : Colors.transparent,
-                              borderRadius: BorderRadius.circular(
-                                AppRadii.navPill,
-                              ),
+                              borderRadius: BorderRadius.circular(12),
                             ),
-                            alignment: Alignment.center,
-                            child: Icon(item.icon, size: 20, color: fgColor),
-                          ),
-                          const SizedBox(height: 3),
-                          Text(
-                            item.label,
-                            style: AppTextStyles.captionMeta(
-                              fgColor,
-                              weight: isSelected
-                                  ? FontWeight.w700
-                                  : FontWeight.w500,
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                SizedBox(
+                                  width: 24,
+                                  height: 24,
+                                  child: Icon(
+                                    item.icon,
+                                    size: 21,
+                                    color: fgColor,
+                                  ),
+                                ),
+                                const SizedBox(height: 3),
+                                Text(
+                                  item.label,
+                                  style: AppTextStyles.captionMeta(
+                                    fgColor,
+                                    weight: isSelected
+                                        ? FontWeight.w700
+                                        : FontWeight.w500,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                        ],
+                        ),
                       ),
                     ),
                   ),
-                ),
-              );
-            }),
+                );
+              }),
+            ),
           ),
         ),
       ),

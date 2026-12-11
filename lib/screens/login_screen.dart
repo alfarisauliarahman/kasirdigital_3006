@@ -102,12 +102,21 @@ class _LoginScreenState extends State<LoginScreen> {
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        ClipOval(
-                          child: Image.asset(
-                            'assets/images/app_logo.png',
-                            width: 64,
-                            height: 64,
-                            fit: BoxFit.cover,
+                        Container(
+                          width: 64,
+                          height: 64,
+                          decoration: BoxDecoration(
+                            color: colors.registerBlue,
+                            shape: BoxShape.circle,
+                          ),
+                          alignment: Alignment.center,
+                          child: ClipOval(
+                            child: Image.asset(
+                              'assets/images/app_logo.png',
+                              width: 56,
+                              height: 56,
+                              fit: BoxFit.cover,
+                            ),
                           ),
                         ),
                         const SizedBox(height: 12),
@@ -275,13 +284,17 @@ class _LoginScreenState extends State<LoginScreen> {
                                 FilledButton(
                                   key: const ValueKey('login_submit_button'),
                                   onPressed: _isSubmitting ? null : _submit,
+                                  style: FilledButton.styleFrom(
+                                    backgroundColor: colors.registerBlue,
+                                    foregroundColor: Colors.white,
+                                  ),
                                   child: _isSubmitting
                                       ? SizedBox(
                                           width: 20,
                                           height: 20,
                                           child: CircularProgressIndicator(
                                             strokeWidth: 2.5,
-                                            color: colors.onAccent,
+                                            color: Colors.white,
                                           ),
                                         )
                                       : const Text('Masuk'),

@@ -6,6 +6,7 @@ import '../providers/settings_provider.dart';
 import '../services/auth_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/receipt_dashed_divider.dart';
+import '../widgets/responsive_center.dart';
 
 /// Profile, store name, theme mode & logout tab matching Figma `07` and `07b`.
 class SettingsScreen extends StatefulWidget {
@@ -137,7 +138,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),
-          child: Column(
+          child: ResponsiveCenter(
+            maxWidth: 680,
+            child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
@@ -299,6 +302,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ),
             ],
+            ),
           ),
         ),
       ),

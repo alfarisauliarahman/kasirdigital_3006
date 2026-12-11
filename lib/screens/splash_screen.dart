@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
 
-/// Auth bootstrap splash screen matching Figma `00 Splash (AuthGate)`.
+/// Auth bootstrap splash screen matching POS v4 (`00 Splash (AuthGate)`).
 class SplashScreen extends StatelessWidget {
   const SplashScreen({super.key});
 
@@ -10,6 +10,7 @@ class SplashScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.appColors;
     return Scaffold(
+      backgroundColor: colors.registerBlue,
       body: SafeArea(
         child: Center(
           child: Padding(
@@ -17,33 +18,66 @@ class SplashScreen extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                ClipOval(
-                  child: Image.asset(
-                    'assets/images/app_logo.png',
-                    width: 72,
-                    height: 72,
-                    fit: BoxFit.cover,
+                Container(
+                  width: 84,
+                  height: 84,
+                  decoration: const BoxDecoration(
+                    color: Colors.white,
+                    shape: BoxShape.circle,
+                  ),
+                  alignment: Alignment.center,
+                  child: ClipOval(
+                    child: Image.asset(
+                      'assets/images/app_logo.png',
+                      width: 68,
+                      height: 68,
+                      fit: BoxFit.cover,
+                    ),
                   ),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 18),
                 Text(
                   'Kasir Digital 3006',
                   textAlign: TextAlign.center,
-                  style: AppTextStyles.titleScreen(colors.textPrimary),
+                  style: AppTextStyles.titleScreen(Colors.white),
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'Memeriksa sesi Firebase...',
+                  'Sistem Kasir Minimarket Modern',
                   textAlign: TextAlign.center,
-                  style: AppTextStyles.bodyMain(colors.textSecondary),
+                  style: AppTextStyles.bodyMain(colors.registerSubtext),
                 ),
-                const SizedBox(height: 20),
-                SizedBox(
-                  width: 24,
-                  height: 24,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2.5,
-                    color: colors.accentPrimary,
+                const SizedBox(height: 18),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: colors.registerChip,
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Flexible(
+                        child: Text(
+                          'Memeriksa sesi Firebase...',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTextStyles.captionMeta(Colors.white),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],

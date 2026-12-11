@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// Custom semantic color tokens aligned with `DESIGN.md` (Biru Cerah Modern).
+/// Custom semantic color tokens aligned with POS v4 Minimarket Design System.
 @immutable
 class AppColors extends ThemeExtension<AppColors> {
   const AppColors({
@@ -15,6 +15,14 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.onAccent,
     required this.accentTint,
     required this.accentTintText,
+    required this.registerBlue,
+    required this.registerChip,
+    required this.registerSubtext,
+    required this.actionGreen,
+    required this.onActionGreen,
+    required this.actionGreenSoft,
+    required this.actionGreenFlash,
+    required this.actionGreenText,
     required this.danger,
     required this.onDanger,
     required this.warning,
@@ -32,45 +40,69 @@ class AppColors extends ThemeExtension<AppColors> {
   final Color onAccent;
   final Color accentTint;
   final Color accentTintText;
+  final Color registerBlue;
+  final Color registerChip;
+  final Color registerSubtext;
+  final Color actionGreen;
+  final Color onActionGreen;
+  final Color actionGreenSoft;
+  final Color actionGreenFlash;
+  final Color actionGreenText;
   final Color danger;
   final Color onDanger;
   final Color warning;
   final Color warningTint;
 
   static const AppColors light = AppColors(
-    canvas: Color(0xFFF6F8FB),
+    canvas: Color(0xFFF4F6FA),
     surface: Color(0xFFFFFFFF),
-    subtle: Color(0xFFEAF0F6),
-    borderDefault: Color(0xFFDCE3EC),
-    borderDashed: Color(0xFFC9D4E2),
+    subtle: Color(0xFFF1F5F9),
+    borderDefault: Color(0xFFE2E8F0),
+    borderDashed: Color(0xFFCBD5E1),
     textPrimary: Color(0xFF111827),
-    textSecondary: Color(0xFF525E70),
+    textSecondary: Color(0xFF5B6577),
     accentPrimary: Color(0xFF0068D6),
     onAccent: Color(0xFFFFFFFF),
-    accentTint: Color(0xFFE6F1FE),
-    accentTintText: Color(0xFF004A99),
-    danger: Color(0xFFC62828),
+    accentTint: Color(0xFFEBF4FF),
+    accentTintText: Color(0xFF0052AD),
+    registerBlue: Color(0xFF0059C1),
+    registerChip: Color(0xFF0A469B),
+    registerSubtext: Color(0xFFDBEAFE),
+    actionGreen: Color(0xFF16A34A),
+    onActionGreen: Color(0xFFFFFFFF),
+    actionGreenSoft: Color(0xFFE8F7EE),
+    actionGreenFlash: Color(0xFFF0FDF4),
+    actionGreenText: Color(0xFF15803D),
+    danger: Color(0xFFDC2626),
     onDanger: Color(0xFFFFFFFF),
-    warning: Color(0xFF8F4E00),
+    warning: Color(0xFF9A5400),
     warningTint: Color(0xFFFEF4E0),
   );
 
   static const AppColors dark = AppColors(
-    canvas: Color(0xFF101318),
-    surface: Color(0xFF181C22),
-    subtle: Color(0xFF222831),
-    borderDefault: Color(0xFF2E3642),
-    borderDashed: Color(0xFF2E3642),
+    canvas: Color(0xFF0D1117),
+    surface: Color(0xFF161B22),
+    subtle: Color(0xFF1F2937),
+    borderDefault: Color(0xFF2D3748),
+    borderDashed: Color(0xFF374151),
     textPrimary: Color(0xFFF3F6FA),
-    textSecondary: Color(0xFFA6B1C2),
+    textSecondary: Color(0xFF9CA3AF),
     accentPrimary: Color(0xFF58A6FF),
     onAccent: Color(0xFF07172B),
-    accentTint: Color(0xFF222831),
-    accentTintText: Color(0xFF58A6FF),
-    danger: Color(0xFFFF7B72),
+    accentTint: Color(0xFF17253B),
+    accentTintText: Color(0xFF93C5FD),
+    registerBlue: Color(0xFF0B428A),
+    registerChip: Color(0xFF083269),
+    registerSubtext: Color(0xFFBFDBFE),
+    actionGreen: Color(0xFF22C55E),
+    onActionGreen: Color(0xFF052E16),
+    actionGreenSoft: Color(0xFF0F2E1D),
+    actionGreenFlash: Color(0xFF0E291B),
+    actionGreenText: Color(0xFF4ADE80),
+    danger: Color(0xFFF87171),
     onDanger: Color(0xFF07172B),
-    warning: Color(0xFFF2BE5C),
-    warningTint: Color(0xFF222831),
+    warning: Color(0xFFFBBF24),
+    warningTint: Color(0xFF2D210B),
   );
 
   @override
@@ -86,6 +118,14 @@ class AppColors extends ThemeExtension<AppColors> {
     Color? onAccent,
     Color? accentTint,
     Color? accentTintText,
+    Color? registerBlue,
+    Color? registerChip,
+    Color? registerSubtext,
+    Color? actionGreen,
+    Color? onActionGreen,
+    Color? actionGreenSoft,
+    Color? actionGreenFlash,
+    Color? actionGreenText,
     Color? danger,
     Color? onDanger,
     Color? warning,
@@ -103,6 +143,14 @@ class AppColors extends ThemeExtension<AppColors> {
       onAccent: onAccent ?? this.onAccent,
       accentTint: accentTint ?? this.accentTint,
       accentTintText: accentTintText ?? this.accentTintText,
+      registerBlue: registerBlue ?? this.registerBlue,
+      registerChip: registerChip ?? this.registerChip,
+      registerSubtext: registerSubtext ?? this.registerSubtext,
+      actionGreen: actionGreen ?? this.actionGreen,
+      onActionGreen: onActionGreen ?? this.onActionGreen,
+      actionGreenSoft: actionGreenSoft ?? this.actionGreenSoft,
+      actionGreenFlash: actionGreenFlash ?? this.actionGreenFlash,
+      actionGreenText: actionGreenText ?? this.actionGreenText,
       danger: danger ?? this.danger,
       onDanger: onDanger ?? this.onDanger,
       warning: warning ?? this.warning,
@@ -125,6 +173,18 @@ class AppColors extends ThemeExtension<AppColors> {
       onAccent: Color.lerp(onAccent, other.onAccent, t)!,
       accentTint: Color.lerp(accentTint, other.accentTint, t)!,
       accentTintText: Color.lerp(accentTintText, other.accentTintText, t)!,
+      registerBlue: Color.lerp(registerBlue, other.registerBlue, t)!,
+      registerChip: Color.lerp(registerChip, other.registerChip, t)!,
+      registerSubtext: Color.lerp(registerSubtext, other.registerSubtext, t)!,
+      actionGreen: Color.lerp(actionGreen, other.actionGreen, t)!,
+      onActionGreen: Color.lerp(onActionGreen, other.onActionGreen, t)!,
+      actionGreenSoft: Color.lerp(actionGreenSoft, other.actionGreenSoft, t)!,
+      actionGreenFlash: Color.lerp(
+        actionGreenFlash,
+        other.actionGreenFlash,
+        t,
+      )!,
+      actionGreenText: Color.lerp(actionGreenText, other.actionGreenText, t)!,
       danger: Color.lerp(danger, other.danger, t)!,
       onDanger: Color.lerp(onDanger, other.onDanger, t)!,
       warning: Color.lerp(warning, other.warning, t)!,

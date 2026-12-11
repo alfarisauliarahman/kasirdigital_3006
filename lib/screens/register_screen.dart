@@ -278,13 +278,17 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     FilledButton(
                       key: const ValueKey('register_submit_button'),
                       onPressed: _isSubmitting ? null : _submit,
+                      style: FilledButton.styleFrom(
+                        backgroundColor: colors.registerBlue,
+                        foregroundColor: Colors.white,
+                      ),
                       child: _isSubmitting
                           ? SizedBox(
                               width: 20,
                               height: 20,
                               child: CircularProgressIndicator(
                                 strokeWidth: 2.5,
-                                color: colors.onAccent,
+                                color: Colors.white,
                               ),
                             )
                           : const Text('Buat Akun'),

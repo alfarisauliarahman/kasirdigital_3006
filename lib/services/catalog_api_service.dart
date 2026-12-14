@@ -42,11 +42,13 @@ class HttpCatalogApiService implements CatalogApi {
     required this._client,
     required String baseUrl,
     this.timeout = const Duration(seconds: 10),
+    this.searchTimeout = const Duration(seconds: 30),
   }) : _baseUri = _normalizeBaseUri(baseUrl);
 
   final http.Client _client;
   final Uri _baseUri;
   final Duration timeout;
+  final Duration searchTimeout;
 
   List<CatalogProduct>? _cachedProducts;
 
@@ -67,12 +69,12 @@ class HttpCatalogApiService implements CatalogApi {
     );
   }
 
-  Future<Object?> _getJson(Uri uri) async {
+  Future<Object?> _getJson(Uri uri, {Duration? requestTimeout}) async {
     final http.Response response;
     try {
       response = await _client
           .get(uri, headers: const {'Accept': 'application/json'})
-          .timeout(timeout);
+          .timeout(requestTimeout ?? timeout);
     } on TimeoutException {
       throw const CatalogApiException(
         kind: CatalogErrorKind.timeout,
@@ -276,7 +278,7 @@ class HttpCatalogApiService implements CatalogApi {
     var cached = _cachedProducts;
     if (cached == null) {
       final uri = _buildEndpointUri(['products.json']);
-      final decoded = await _getJson(uri);
+      final decoded = await _getJson(uri, requestTimeout: searchTimeout);
       try {
         cached = _parseProductList(decoded);
         _cachedProducts = cached;
@@ -295,9 +297,28 @@ class HttpCatalogApiService implements CatalogApi {
       }
     }
 
+    final queryDigits = normalized.replaceAll(RegExp(r'[^0-9]'), '');
+    final strippedDigits = queryDigits.length >= 6
+        ? queryDigits.replaceFirst(RegExp(r'^0+'), '')
+        : '';
+
     final matches = cached.where((product) {
-      return product.name.toLowerCase().contains(normalized) ||
-          product.sku.toLowerCase().contains(normalized);
+      final skuLower = product.sku.toLowerCase();
+      if (product.name.toLowerCase().contains(normalized) ||
+          skuLower.contains(normalized)) {
+        return true;
+      }
+      if (strippedDigits.isNotEmpty) {
+        final skuDigits = skuLower.replaceAll(RegExp(r'[^0-9]'), '');
+        if (skuDigits.isNotEmpty) {
+          final strippedSku = skuDigits.replaceFirst(RegExp(r'^0+'), '');
+          if (strippedSku == strippedDigits ||
+              skuDigits.contains(strippedDigits)) {
+            return true;
+          }
+        }
+      }
+      return false;
     }).toList();
     return List.unmodifiable(matches);
   }

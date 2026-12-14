@@ -9,6 +9,7 @@ import 'package:kasirdigital_3006/models/user_session.dart';
 import 'package:kasirdigital_3006/providers/cart_provider.dart';
 import 'package:kasirdigital_3006/providers/store_provider.dart';
 import 'package:kasirdigital_3006/screens/barcode_scanner_screen.dart';
+import 'package:kasirdigital_3006/services/catalog_api_service.dart';
 import 'package:kasirdigital_3006/theme/app_theme.dart';
 import 'package:provider/provider.dart';
 
@@ -373,6 +374,83 @@ void main() {
       expect(find.text('1 barang toko aktif'), findsOneWidget);
       expect(find.text('1 item terpilih'), findsOneWidget);
       expect(find.text('Rp3.500'), findsAtLeastNWidgets(1));
+    },
+  );
+
+  testWidgets(
+    'BarcodeScannerScreen auto-imports online priced product and renders pending price banner when price is 0',
+    (tester) async {
+      _setViewport(tester, const Size(390, 844));
+
+      final db = FakeLocalDatabaseRepository();
+      final storeProvider = StoreProvider(db: db, ownerUid: 'u1');
+      await storeProvider.load();
+      final cartProvider = CartProvider(db: db, ownerUid: 'u1');
+      final api = FakeCatalogApi(
+        searchCatalog: const [
+          CatalogProduct(
+            id: 'aeon-aqua-600',
+            sku: '8886008101053',
+            name: 'Aqua Botle 600Ml',
+            price: 3200,
+            currency: 'IDR',
+          ),
+          CatalogProduct(
+            id: 'off-zero-price',
+            sku: '0089686010824',
+            name: 'Indomie Mi Goreng',
+            price: 0,
+            currency: 'IDR',
+          ),
+        ],
+      );
+      addTearDown(storeProvider.dispose);
+      addTearDown(cartProvider.dispose);
+
+      void Function(String code)? triggerDetect;
+
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider<StoreProvider>.value(value: storeProvider),
+            ChangeNotifierProvider<CartProvider>.value(value: cartProvider),
+            Provider<CatalogApi>.value(value: api),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.light(),
+            home: BarcodeScannerScreen(
+              cameraBuilder: (context, onDetect) {
+                triggerDetect = onDetect;
+                return const SizedBox.expand();
+              },
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(triggerDetect, isNotNull);
+      triggerDetect!('8886008101053');
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const ValueKey('scanner_matched_banner')),
+        findsOneWidget,
+      );
+      expect(find.text('Aqua Botle 600Ml'), findsAtLeastNWidgets(1));
+      expect(storeProvider.items.length, 1);
+      expect(cartProvider.totalItems, 1);
+      expect(cartProvider.totalAmount, 3200);
+
+      triggerDetect!('089686010824');
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const ValueKey('scanner_online_found_banner')),
+        findsOneWidget,
+      );
+      expect(find.text('Indomie Mi Goreng'), findsOneWidget);
+      expect(find.text('Atur Harga'), findsOneWidget);
     },
   );
 }

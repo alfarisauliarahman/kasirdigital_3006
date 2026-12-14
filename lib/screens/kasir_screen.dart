@@ -107,17 +107,58 @@ class _KasirScreenState extends State<KasirScreen> {
     _onSearchChanged('');
   }
 
+  String _normalizeBarcodeKey(String raw) {
+    final trimmed = raw.trim().toLowerCase();
+    final digits = trimmed.replaceAll(RegExp(r'[^0-9]'), '');
+    if (digits.isNotEmpty) {
+      return digits.replaceFirst(RegExp(r'^0+'), '');
+    }
+    return trimmed;
+  }
+
   Future<void> _quickAddCatalogProduct(CatalogProduct product) async {
     if (_importingCatalogIds.contains(product.id)) return;
-    setState(() => _importingCatalogIds.add(product.id));
-
     final storeProvider = context.read<StoreProvider>();
     final cartProvider = context.read<CartProvider>();
     final messenger = ScaffoldMessenger.of(context);
+
+    final existing =
+        storeProvider.findByCatalogId(product.id) ??
+        storeProvider.findBySku(product.sku);
+    if (existing != null) {
+      cartProvider.addProduct(existing);
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(content: Text('${existing.name} masuk ke keranjang.')),
+        );
+      return;
+    }
+
+    if (product.price <= 0) {
+      final created = await showAddManualProductDialog(
+        context,
+        initialName: product.name,
+        initialSku: product.sku,
+        catalogProduct: product,
+      );
+      if (created != null && mounted) {
+        messenger
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Text('${created.name} masuk barang toko & keranjang.'),
+            ),
+          );
+      }
+      return;
+    }
+
+    setState(() => _importingCatalogIds.add(product.id));
     try {
       final saved = await storeProvider.importOrUpdateProduct(
         catalogProduct: product,
-        salePrice: product.price > 0 ? product.price : 1000,
+        salePrice: product.price,
         unitLabel: 'pcs',
       );
       cartProvider.addProduct(saved);
@@ -1116,9 +1157,17 @@ class _KasirScreenState extends State<KasirScreen> {
     final existingCatalogIds = store.items
         .map((p) => p.catalogProductId)
         .toSet();
+    final existingNormalizedSkus = store.items
+        .map((p) => _normalizeBarcodeKey(p.sku))
+        .where((s) => s.isNotEmpty)
+        .toSet();
     final onlineMatches = trimmedQuery.length >= 2
         ? _catalogResults
-              .where((p) => !existingCatalogIds.contains(p.id))
+              .where(
+                (p) =>
+                    !existingCatalogIds.contains(p.id) &&
+                    !existingNormalizedSkus.contains(_normalizeBarcodeKey(p.sku)),
+              )
               .take(20)
               .toList(growable: false)
         : const <CatalogProduct>[];
@@ -1701,6 +1750,7 @@ class _EditStoreProductDialogState extends State<_EditStoreProductDialog> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _priceController;
   late final TextEditingController _unitController;
+  late final TextEditingController _skuController;
   bool _isSaving = false;
 
   @override
@@ -1710,12 +1760,14 @@ class _EditStoreProductDialogState extends State<_EditStoreProductDialog> {
       text: widget.product.salePrice.toString(),
     );
     _unitController = TextEditingController(text: widget.product.unitLabel);
+    _skuController = TextEditingController(text: widget.product.sku);
   }
 
   @override
   void dispose() {
     _priceController.dispose();
     _unitController.dispose();
+    _skuController.dispose();
     super.dispose();
   }
 
@@ -1726,11 +1778,13 @@ class _EditStoreProductDialogState extends State<_EditStoreProductDialog> {
     setState(() => _isSaving = true);
     final nextPrice = parseRupiah(_priceController.text)!;
     final nextUnit = _unitController.text.trim();
+    final nextSku = _skuController.text.trim();
 
     final saved = await widget.storeProvider.updateProduct(
       widget.product,
       salePrice: nextPrice,
       unitLabel: nextUnit,
+      sku: nextSku,
     );
     widget.cartProvider.syncProduct(saved);
     if (!mounted) return;
@@ -1747,7 +1801,7 @@ class _EditStoreProductDialogState extends State<_EditStoreProductDialog> {
         side: BorderSide(color: colors.borderDefault),
       ),
       title: Text(
-        'Ubah Harga Barang Toko',
+        'Ubah Barang Toko',
         style: AppTextStyles.titleCard(colors.textPrimary),
       ),
       content: SingleChildScrollView(
@@ -1796,13 +1850,30 @@ class _EditStoreProductDialogState extends State<_EditStoreProductDialog> {
               TextFormField(
                 key: const ValueKey('edit_unit_field'),
                 controller: _unitController,
-                textInputAction: TextInputAction.done,
+                textInputAction: TextInputAction.next,
                 validator: (value) {
                   if (value == null || value.trim().isEmpty) {
                     return 'Satuan wajib diisi.';
                   }
                   return null;
                 },
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'Barcode / SKU',
+                style: AppTextStyles.captionMeta(
+                  colors.textPrimary,
+                  weight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 4),
+              TextFormField(
+                key: const ValueKey('edit_sku_field'),
+                controller: _skuController,
+                textInputAction: TextInputAction.done,
+                decoration: const InputDecoration(
+                  hintText: 'Contoh: 8992761122334',
+                ),
               ),
             ],
           ),
@@ -1900,7 +1971,9 @@ class _KasirCatalogMatchCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      formatRupiah(product.price),
+                      product.price > 0
+                          ? formatRupiah(product.price)
+                          : 'Atur Harga',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: AppTextStyles.bodyPrice(colors.accentPrimary),

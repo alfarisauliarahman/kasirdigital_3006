@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../models/catalog_product.dart';
 import '../models/store_product.dart';
 import '../providers/cart_provider.dart';
 import '../providers/store_provider.dart';
@@ -11,7 +12,9 @@ import '../utils/currency_formatter.dart';
 /// Opens the POS manual product creation dialog and persists to SQLite.
 Future<StoreProduct?> showAddManualProductDialog(
   BuildContext context, {
+  String initialName = '',
   String initialSku = '',
+  CatalogProduct? catalogProduct,
   bool addToCart = true,
 }) {
   final storeProvider = context.read<StoreProvider>();
@@ -20,7 +23,9 @@ Future<StoreProduct?> showAddManualProductDialog(
   return showDialog<StoreProduct?>(
     context: context,
     builder: (_) => _AddManualProductDialog(
+      initialName: initialName,
       initialSku: initialSku,
+      catalogProduct: catalogProduct,
       storeProvider: storeProvider,
       cartProvider: cartProvider,
     ),
@@ -29,12 +34,16 @@ Future<StoreProduct?> showAddManualProductDialog(
 
 class _AddManualProductDialog extends StatefulWidget {
   const _AddManualProductDialog({
+    required this.initialName,
     required this.initialSku,
+    required this.catalogProduct,
     required this.storeProvider,
     required this.cartProvider,
   });
 
+  final String initialName;
   final String initialSku;
+  final CatalogProduct? catalogProduct;
   final StoreProvider storeProvider;
   final CartProvider? cartProvider;
 
@@ -45,7 +54,7 @@ class _AddManualProductDialog extends StatefulWidget {
 
 class _AddManualProductDialogState extends State<_AddManualProductDialog> {
   final _formKey = GlobalKey<FormState>();
-  final _nameController = TextEditingController();
+  late final TextEditingController _nameController;
   final _priceController = TextEditingController();
   late final TextEditingController _skuController;
   final _unitController = TextEditingController(text: 'pcs');
@@ -54,6 +63,7 @@ class _AddManualProductDialogState extends State<_AddManualProductDialog> {
   @override
   void initState() {
     super.initState();
+    _nameController = TextEditingController(text: widget.initialName);
     _skuController = TextEditingController(text: widget.initialSku);
   }
 
@@ -72,12 +82,22 @@ class _AddManualProductDialogState extends State<_AddManualProductDialog> {
 
     setState(() => _isSaving = true);
     final price = parseRupiah(_priceController.text)!;
-    final saved = await widget.storeProvider.createManualProduct(
-      name: _nameController.text,
-      salePrice: price,
-      sku: _skuController.text,
-      unitLabel: _unitController.text,
-    );
+    final linkedCatalog = widget.catalogProduct;
+    final saved = linkedCatalog != null
+        ? await widget.storeProvider.importOrUpdateProduct(
+            catalogProduct: linkedCatalog,
+            salePrice: price,
+            unitLabel: _unitController.text.trim().isEmpty
+                ? 'pcs'
+                : _unitController.text.trim(),
+            sku: _skuController.text.trim(),
+          )
+        : await widget.storeProvider.createManualProduct(
+            name: _nameController.text,
+            salePrice: price,
+            sku: _skuController.text,
+            unitLabel: _unitController.text,
+          );
     widget.cartProvider?.addProduct(saved);
     if (!mounted) return;
     Navigator.of(context).pop(saved);

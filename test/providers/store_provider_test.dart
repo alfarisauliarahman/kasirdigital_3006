@@ -119,4 +119,47 @@ void main() {
     expect(store.items.map((p) => p.id), [gula.id]);
     expect(await db.listStoreProducts('uid-store'), hasLength(1));
   });
+
+  test('importOrUpdateProduct and updateProduct persist custom barcode SKU for findBySku', () async {
+    final indomie = await store.importOrUpdateProduct(
+      catalogProduct: _catalogItem(
+        id: 'cat-indomie',
+        sku: '2077673',
+        name: 'Indomie Goreng',
+        price: 3200,
+      ),
+      salePrice: 3500,
+      unitLabel: 'bks',
+      sku: '089686010824',
+    );
+    expect(indomie.sku, '089686010824');
+    expect(store.findBySku('089686010824')?.id, indomie.id);
+
+    final updated = await store.updateProduct(
+      indomie,
+      salePrice: 3500,
+      unitLabel: 'bks',
+      sku: '8886008101053',
+    );
+    expect(updated.sku, '8886008101053');
+    expect(store.findBySku('089686010824'), isNull);
+    expect(store.findBySku('8886008101053')?.id, indomie.id);
+  });
+
+  test('findBySku matches leading-zero UPC-A and EAN-13 barcode variants', () async {
+    final indomie = await store.importOrUpdateProduct(
+      catalogProduct: _catalogItem(
+        id: 'off-0089686010824',
+        sku: '0089686010824',
+        name: 'Indomie Mi Goreng',
+        price: 3500,
+      ),
+      salePrice: 3500,
+      unitLabel: 'pcs',
+    );
+
+    expect(store.findBySku('089686010824')?.id, indomie.id);
+    expect(store.findBySku('0089686010824')?.id, indomie.id);
+    expect(store.findBySku('89686010824')?.id, indomie.id);
+  });
 }

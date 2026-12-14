@@ -95,7 +95,7 @@ class _KatalogScreenState extends State<KatalogScreen> {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          '27.107 produk ritel Indonesia',
+                          '27.108 produk ritel · barcode asli',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: AppTextStyles.captionMeta(colors.textSecondary),
@@ -555,7 +555,7 @@ class _CatalogProductCard extends StatelessWidget {
                 ),
               const SizedBox(height: 6),
               Text(
-                formatRupiah(product.price),
+                product.price > 0 ? formatRupiah(product.price) : 'Atur Harga',
                 style: AppTextStyles.bodyPrice(colors.accentPrimary),
               ),
             ],

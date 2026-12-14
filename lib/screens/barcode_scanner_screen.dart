@@ -1,15 +1,21 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:http/http.dart' as http;
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:provider/provider.dart';
 
 import '../models/cart_item.dart';
+import '../models/catalog_product.dart';
 import '../models/store_product.dart';
 import '../providers/cart_provider.dart';
 import '../providers/store_provider.dart';
 import '../services/catalog_api_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/currency_formatter.dart';
+import '../utils/scanner_beep.dart';
 import '../widgets/circular_icon_button.dart';
 import '../widgets/manual_product_dialog.dart';
 import '../widgets/receipt_dashed_divider.dart';
@@ -43,8 +49,11 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
   DateTime? _lastScanAt;
 
   StoreProduct? _lastMatchedProduct;
+  CatalogProduct? _pendingCatalogProduct;
   String? _missingSku;
+  String? _searchingSku;
   String? _lastRawCode;
+  bool _isLookingUpOnline = false;
   bool _didPopLookup = false;
 
   @override
@@ -53,6 +62,14 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
     if (widget.cameraBuilder == null) {
       _scannerController = MobileScannerController(
         detectionSpeed: DetectionSpeed.normal,
+        formats: const [
+          BarcodeFormat.ean13,
+          BarcodeFormat.ean8,
+          BarcodeFormat.upcA,
+          BarcodeFormat.upcE,
+          BarcodeFormat.code128,
+          BarcodeFormat.code39,
+        ],
       );
     }
   }
@@ -79,7 +96,8 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
     if (widget.lookupOnly) {
       if (_didPopLookup) return;
       _didPopLookup = true;
-      HapticFeedback.lightImpact();
+      unawaited(HapticFeedback.lightImpact());
+      unawaited(playScannerBeep());
       Navigator.of(context).pop(code);
       return;
     }
@@ -87,23 +105,46 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
     final store = context.read<StoreProvider>();
     final cart = context.read<CartProvider>();
     final match = store.findBySku(code);
-    HapticFeedback.mediumImpact();
 
     if (match != null && match.id != null) {
       cart.addProduct(match);
+      unawaited(HapticFeedback.mediumImpact());
+      unawaited(playScannerBeep());
       setState(() {
+        _isLookingUpOnline = false;
+        _searchingSku = null;
         _lastMatchedProduct = match;
+        _pendingCatalogProduct = null;
         _missingSku = null;
         _lastRawCode = code;
       });
     } else {
+      unawaited(HapticFeedback.selectionClick());
       setState(() {
+        _isLookingUpOnline = true;
+        _searchingSku = code;
         _lastMatchedProduct = null;
-        _missingSku = code;
+        _pendingCatalogProduct = null;
+        _missingSku = null;
         _lastRawCode = code;
       });
       _lookupOnlineBarcode(code, store, cart);
     }
+  }
+
+  String _stripLeadingZerosDigits(String raw) {
+    final digits = raw.replaceAll(RegExp(r'[^0-9]'), '');
+    if (digits.isEmpty) return '';
+    return digits.replaceFirst(RegExp(r'^0+'), '');
+  }
+
+  bool _isSameBarcode(String a, String b) {
+    final normA = a.trim().toLowerCase();
+    final normB = b.trim().toLowerCase();
+    if (normA == normB) return true;
+    final strippedA = _stripLeadingZerosDigits(a);
+    final strippedB = _stripLeadingZerosDigits(b);
+    return strippedA.isNotEmpty && strippedA == strippedB;
   }
 
   Future<void> _lookupOnlineBarcode(
@@ -111,35 +152,131 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
     StoreProvider store,
     CartProvider cart,
   ) async {
-    CatalogApi? api;
+    CatalogProduct? matched;
+
     try {
-      api = context.read<CatalogApi>();
+      final api = context.read<CatalogApi>();
+      final results = await api.searchProducts(code);
+      if (!mounted || _searchingSku != code) return;
+      for (final candidate in results) {
+        if (_isSameBarcode(candidate.sku, code)) {
+          matched = candidate;
+          break;
+        }
+      }
     } catch (_) {
+      // Fall through to Open Food Facts fallback or missing prompt.
+    }
+
+    if (matched == null && widget.cameraBuilder == null) {
+      matched = await _fetchOpenFoodFactsProduct(code);
+      if (!mounted || _searchingSku != code) return;
+    }
+
+    if (!mounted || _searchingSku != code) return;
+
+    if (matched == null) {
+      unawaited(HapticFeedback.heavyImpact());
+      setState(() {
+        _isLookingUpOnline = false;
+        _searchingSku = null;
+        _lastMatchedProduct = null;
+        _pendingCatalogProduct = null;
+        _missingSku = code;
+        _lastRawCode = code;
+      });
       return;
     }
-    try {
-      final results = await api.searchProducts(code);
-      if (!mounted || _missingSku != code) return;
-      final normalized = code.toLowerCase();
-      final exact = results.where(
-        (p) => p.sku.trim().toLowerCase() == normalized,
-      );
-      if (exact.isEmpty) return;
-      final first = exact.first;
+
+    if (matched.price > 0) {
       final saved = await store.importOrUpdateProduct(
-        catalogProduct: first,
-        salePrice: first.price > 0 ? first.price : 1000,
+        catalogProduct: matched,
+        salePrice: matched.price,
         unitLabel: 'pcs',
       );
       cart.addProduct(saved);
-      if (!mounted) return;
+      if (!mounted || _searchingSku != code) return;
+      unawaited(HapticFeedback.mediumImpact());
+      unawaited(playScannerBeep());
       setState(() {
+        _isLookingUpOnline = false;
+        _searchingSku = null;
         _lastMatchedProduct = saved;
+        _pendingCatalogProduct = null;
         _missingSku = null;
         _lastRawCode = code;
       });
+      return;
+    }
+
+    unawaited(HapticFeedback.lightImpact());
+    unawaited(playScannerBeep());
+    setState(() {
+      _isLookingUpOnline = false;
+      _searchingSku = null;
+      _pendingCatalogProduct = matched;
+      _missingSku = null;
+      _lastMatchedProduct = null;
+      _lastRawCode = code;
+    });
+  }
+
+  Future<CatalogProduct?> _fetchOpenFoodFactsProduct(String code) async {
+    final cleanCode = code.trim();
+    if (!RegExp(r'^\d{8,14}$').hasMatch(cleanCode)) return null;
+    final candidates = <String>[
+      cleanCode,
+      if (cleanCode.length == 12) '0$cleanCode',
+    ];
+    final client = http.Client();
+    try {
+      for (final candidateCode in candidates) {
+        final uri = Uri.https(
+          'world.openfoodfacts.org',
+          '/api/v2/product/$candidateCode.json',
+          const {'fields': 'code,product_name,brands,quantity,image_url'},
+        );
+        final response = await client
+            .get(uri, headers: const {'Accept': 'application/json'})
+            .timeout(const Duration(seconds: 5));
+        if (response.statusCode != 200) continue;
+        final decoded = jsonDecode(response.body);
+        if (decoded is! Map<String, dynamic> || decoded['status'] != 1) {
+          continue;
+        }
+        final rawProduct = decoded['product'];
+        if (rawProduct is! Map<String, dynamic>) continue;
+        final rawName = (rawProduct['product_name'] ?? '').toString().trim();
+        final rawBrand = (rawProduct['brands'] ?? '')
+            .toString()
+            .split(',')
+            .first
+            .trim();
+        final rawQty = (rawProduct['quantity'] ?? '').toString().trim();
+        final rawImg = (rawProduct['image_url'] ?? '').toString().trim();
+        if (rawName.isEmpty) continue;
+
+        final fullName =
+            (rawBrand.isNotEmpty &&
+                !rawName.toLowerCase().contains(rawBrand.toLowerCase()) &&
+                rawName.length <= 24)
+            ? '$rawBrand $rawName'
+            : rawName;
+        return CatalogProduct(
+          id: 'off-$cleanCode',
+          sku: cleanCode,
+          name: fullName,
+          price: 0,
+          currency: 'IDR',
+          quantityText: rawQty.isEmpty ? const [] : <String>[rawQty],
+          imageUrl: rawImg.startsWith('http') ? rawImg : null,
+        );
+      }
+      return null;
     } catch (_) {
-      // Offline or unavailable: keep missing SKU prompt visible.
+      return null;
+    } finally {
+      client.close();
     }
   }
 
@@ -169,15 +306,24 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
     }
   }
 
-  Future<void> _createMissingProduct(String sku) async {
+  Future<void> _createMissingProduct(
+    String sku, {
+    String initialName = '',
+    CatalogProduct? catalogProduct,
+  }) async {
     final created = await showAddManualProductDialog(
       context,
+      initialName: initialName,
       initialSku: sku,
+      catalogProduct: catalogProduct,
       addToCart: true,
     );
     if (created != null && mounted) {
       setState(() {
+        _isLookingUpOnline = false;
+        _searchingSku = null;
         _lastMatchedProduct = created;
+        _pendingCatalogProduct = null;
         _missingSku = null;
         _lastRawCode = created.sku;
       });
@@ -233,7 +379,10 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
                   ),
                   const SizedBox(height: 14),
                   Flexible(child: _buildCameraReticle()),
-                  if (_lastMatchedProduct != null || _missingSku != null) ...[
+                  if (_isLookingUpOnline ||
+                      _lastMatchedProduct != null ||
+                      _pendingCatalogProduct != null ||
+                      _missingSku != null) ...[
                     const SizedBox(height: 14),
                     _buildScanFeedbackBanner(),
                   ],
@@ -344,7 +493,10 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
                         ),
                       ),
                     ),
-                    if (_lastMatchedProduct != null || _missingSku != null)
+                    if (_isLookingUpOnline ||
+                        _lastMatchedProduct != null ||
+                        _pendingCatalogProduct != null ||
+                        _missingSku != null)
                       _buildScanFeedbackBanner(),
                   ],
                 ),
@@ -577,6 +729,103 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
   }
 
   Widget _buildScanFeedbackBanner() {
+    if (_isLookingUpOnline && _searchingSku != null) {
+      return Container(
+        key: const ValueKey('scanner_searching_banner'),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: const Color(0xFF0F294A),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: const Color(0xFF3B82F6)),
+        ),
+        child: Row(
+          children: [
+            const SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: Color(0xFF60A5FA),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'Mencari barcode $_searchingSku di katalog online...',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTextStyles.captionMeta(
+                  const Color(0xFFDBEAFE),
+                  weight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final pending = _pendingCatalogProduct;
+    if (pending != null) {
+      final barcode = _lastRawCode ?? pending.sku;
+      return Container(
+        key: const ValueKey('scanner_online_found_banner'),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: const Color(0xFF0F294A),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: const Color(0xFF60A5FA)),
+        ),
+        child: Row(
+          children: [
+            const Icon(
+              Icons.cloud_done_rounded,
+              size: 20,
+              color: Color(0xFF60A5FA),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    pending.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTextStyles.bodyMain(
+                      Colors.white,
+                      weight: FontWeight.w700,
+                    ),
+                  ),
+                  Text(
+                    'Barcode $barcode · Atur harga jual toko',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTextStyles.captionMeta(const Color(0xFFBFDBFE)),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            TextButton(
+              onPressed: () => _createMissingProduct(
+                barcode,
+                initialName: pending.name,
+                catalogProduct: pending,
+              ),
+              style: TextButton.styleFrom(
+                backgroundColor: const Color(0xFF3B82F6),
+                foregroundColor: Colors.white,
+                minimumSize: const Size(0, 34),
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+              ),
+              child: const Text('Atur Harga'),
+            ),
+          ],
+        ),
+      );
+    }
+
     if (_missingSku != null) {
       final sku = _missingSku!;
       return Container(

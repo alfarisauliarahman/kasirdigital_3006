@@ -101,6 +101,7 @@ class StoreProvider extends ChangeNotifier {
     }
     final normalized = trimmed.replaceAll(RegExp(r'[^a-z0-9]'), '');
     if (normalized.isEmpty) return null;
+    final strippedQuery = normalized.replaceFirst(RegExp(r'^0+'), '');
     for (final product in _items) {
       final candidate = product.sku
           .trim()
@@ -108,6 +109,14 @@ class StoreProvider extends ChangeNotifier {
           .replaceAll(RegExp(r'[^a-z0-9]'), '');
       if (candidate == normalized) {
         return product;
+      }
+      if (strippedQuery.isNotEmpty &&
+          RegExp(r'^\d+$').hasMatch(normalized) &&
+          RegExp(r'^\d+$').hasMatch(candidate)) {
+        final strippedCandidate = candidate.replaceFirst(RegExp(r'^0+'), '');
+        if (strippedCandidate == strippedQuery) {
+          return product;
+        }
       }
     }
     return null;
@@ -159,6 +168,7 @@ class StoreProvider extends ChangeNotifier {
     required CatalogProduct catalogProduct,
     required int salePrice,
     required String unitLabel,
+    String? sku,
   }) async {
     if (salePrice <= 0) {
       throw ArgumentError.value(salePrice, 'salePrice', 'Must be positive');
@@ -171,11 +181,14 @@ class StoreProvider extends ChangeNotifier {
     final existing =
         findByCatalogId(catalogProduct.id) ??
         await _db.findStoreProductByCatalogId(_ownerUid, catalogProduct.id);
+    final resolvedSku = (sku != null && sku.trim().isNotEmpty)
+        ? sku.trim()
+        : catalogProduct.sku;
 
     final now = DateTime.now().toUtc();
     final draft = existing != null
         ? existing.copyWith(
-            sku: catalogProduct.sku,
+            sku: resolvedSku,
             name: catalogProduct.name,
             referencePrice: catalogProduct.price,
             salePrice: salePrice,
@@ -191,7 +204,7 @@ class StoreProvider extends ChangeNotifier {
         : StoreProduct(
             ownerUid: _ownerUid,
             catalogProductId: catalogProduct.id,
-            sku: catalogProduct.sku,
+            sku: resolvedSku,
             name: catalogProduct.name,
             referencePrice: catalogProduct.price,
             salePrice: salePrice,
@@ -211,11 +224,12 @@ class StoreProvider extends ChangeNotifier {
     return saved;
   }
 
-  /// Updates an existing store product's sale price and unit label.
+  /// Updates an existing store product's sale price, unit label, and optional SKU.
   Future<StoreProduct> updateProduct(
     StoreProduct product, {
     required int salePrice,
     required String unitLabel,
+    String? sku,
   }) async {
     if (salePrice <= 0) {
       throw ArgumentError.value(salePrice, 'salePrice', 'Must be positive');
@@ -226,6 +240,7 @@ class StoreProvider extends ChangeNotifier {
     }
 
     final updated = product.copyWith(
+      sku: sku != null ? sku.trim() : product.sku,
       salePrice: salePrice,
       unitLabel: trimmedUnit,
       updatedAt: DateTime.now().toUtc(),

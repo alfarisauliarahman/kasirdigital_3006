@@ -238,4 +238,32 @@ void main() {
     await service.searchProducts('teh');
     expect(requestCount, 2);
   });
+
+  test('searchProducts normalizes leading-zero UPC-A and EAN-13 barcodes', () async {
+    client = MockClient((request) async {
+      return http.Response(
+        jsonEncode({
+          'products': [
+            {
+              'id': 'off-0089686010824',
+              'sku': '0089686010824',
+              'name': 'Indomie Mi Goreng',
+              'price': 0,
+            },
+          ],
+        }),
+        200,
+      );
+    });
+    service = HttpCatalogApiService(
+      client: client,
+      baseUrl: 'https://example.test/api',
+    );
+
+    final byUpc12 = await service.searchProducts('089686010824');
+    expect(byUpc12.map((p) => p.id), ['off-0089686010824']);
+
+    final byEan13 = await service.searchProducts('0089686010824');
+    expect(byEan13.map((p) => p.id), ['off-0089686010824']);
+  });
 }

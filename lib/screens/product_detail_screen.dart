@@ -29,6 +29,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _priceController;
   late final TextEditingController _unitController;
+  late final TextEditingController _skuController;
   late final bool _alreadyInStore;
   bool _isSaving = false;
 
@@ -49,12 +50,16 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     _unitController = TextEditingController(
       text: existing != null ? existing.unitLabel : 'pcs',
     );
+    _skuController = TextEditingController(
+      text: existing?.sku ?? widget.product.sku,
+    );
   }
 
   @override
   void dispose() {
     _priceController.dispose();
     _unitController.dispose();
+    _skuController.dispose();
     super.dispose();
   }
 
@@ -71,12 +76,14 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     final navigator = Navigator.of(context);
     final parsedPrice = parseRupiah(_priceController.text)!;
     final unit = _unitController.text.trim();
+    final sku = _skuController.text.trim();
 
     try {
       final saved = await storeProvider.importOrUpdateProduct(
         catalogProduct: widget.product,
         salePrice: parsedPrice,
         unitLabel: unit,
+        sku: sku,
       );
       cartProvider.syncProduct(saved);
       if (!mounted) return;
@@ -311,44 +318,71 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                                 ),
                               ],
                             ),
-                            if (product.price > 0) ...[
-                              const SizedBox(height: 12),
-                              Text(
-                                'Saran Harga Cepat',
-                                style: AppTextStyles.captionMeta(
-                                  colors.textSecondary,
-                                  weight: FontWeight.w600,
-                                ),
+                            const SizedBox(height: 12),
+                            Text(
+                              'Saran Harga Cepat',
+                              style: AppTextStyles.captionMeta(
+                                colors.textSecondary,
+                                weight: FontWeight.w600,
                               ),
-                              const SizedBox(height: 6),
-                              Wrap(
-                                spacing: 8,
-                                runSpacing: 8,
-                                children: [
-                                  for (final suggestion in <int>{
-                                    product.price,
-                                    product.price + 500,
-                                    product.price + 1000,
-                                    product.price + 2000,
-                                  })
-                                    ActionChip(
-                                      label: Text(formatRupiah(suggestion)),
-                                      backgroundColor: colors.subtle,
-                                      side: BorderSide(
-                                        color: colors.borderDefault,
-                                      ),
-                                      labelStyle: AppTextStyles.captionMeta(
-                                        colors.textPrimary,
-                                        weight: FontWeight.w700,
-                                      ),
-                                      onPressed: () {
-                                        _priceController.text = suggestion
-                                            .toString();
-                                      },
+                            ),
+                            const SizedBox(height: 6),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: [
+                                for (final suggestion
+                                    in (product.price > 0
+                                        ? <int>{
+                                            product.price,
+                                            product.price + 500,
+                                            product.price + 1000,
+                                            product.price + 2000,
+                                          }
+                                        : const <int>{
+                                            3000,
+                                            5000,
+                                            10000,
+                                            15000,
+                                          }))
+                                  ActionChip(
+                                    label: Text(formatRupiah(suggestion)),
+                                    backgroundColor: colors.subtle,
+                                    side: BorderSide(
+                                      color: colors.borderDefault,
                                     ),
-                                ],
+                                    labelStyle: AppTextStyles.captionMeta(
+                                      colors.textPrimary,
+                                      weight: FontWeight.w700,
+                                    ),
+                                    onPressed: () {
+                                      _priceController.text = suggestion
+                                          .toString();
+                                    },
+                                  ),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+                            Text(
+                              'Barcode / SKU (Opsional)',
+                              style: AppTextStyles.captionMeta(
+                                colors.textPrimary,
+                                weight: FontWeight.w600,
                               ),
-                            ],
+                            ),
+                            const SizedBox(height: 6),
+                            TextFormField(
+                              key: const ValueKey('detail_sku_field'),
+                              controller: _skuController,
+                              textInputAction: TextInputAction.done,
+                              style: AppTextStyles.bodyMain(
+                                colors.textPrimary,
+                                weight: FontWeight.w600,
+                              ),
+                              decoration: const InputDecoration(
+                                hintText: 'Scan atau ketik kode barcode produk',
+                              ),
+                            ),
                           ],
                         ),
                       ),

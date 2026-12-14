@@ -936,7 +936,7 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
   }
 
   Widget _buildMobileBottomSheet(AppColors colors, CartProvider cart) {
-    final latestItem = cart.items.isNotEmpty ? cart.items.last : null;
+    final cartItems = cart.items.reversed.toList(growable: false);
     return Container(
       decoration: BoxDecoration(
         color: colors.surface,
@@ -991,9 +991,21 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
                   ),
                 ],
               ),
-              if (latestItem != null) ...[
+              if (cartItems.isNotEmpty) ...[
                 const SizedBox(height: 10),
-                _buildStepperRow(colors, cart, latestItem),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 176),
+                  child: ListView.separated(
+                    key: const ValueKey('scanner_mobile_cart_list'),
+                    shrinkWrap: true,
+                    physics: const BouncingScrollPhysics(),
+                    padding: EdgeInsets.zero,
+                    itemCount: cartItems.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 8),
+                    itemBuilder: (context, index) =>
+                        _buildStepperRow(colors, cart, cartItems[index]),
+                  ),
+                ),
               ],
               const SizedBox(height: 12),
               Row(

@@ -33,6 +33,7 @@ abstract class CatalogApi {
   Future<List<CatalogCategory>> fetchCategories();
   Future<List<CatalogProduct>> fetchByCategory(String categoryKey);
   Future<List<CatalogProduct>> searchProducts(String query);
+  Future<CatalogProduct?> lookupExternalBarcode(String code);
   void clearSearchCache();
 }
 
@@ -321,6 +322,63 @@ class HttpCatalogApiService implements CatalogApi {
       return false;
     }).toList();
     return List.unmodifiable(matches);
+  }
+
+  @override
+  Future<CatalogProduct?> lookupExternalBarcode(String code) async {
+    final cleanCode = code.trim();
+    if (!RegExp(r'^\d{8,14}$').hasMatch(cleanCode)) return null;
+    final candidates = <String>[
+      cleanCode,
+      if (cleanCode.length == 12) '0$cleanCode',
+    ];
+    try {
+      for (final candidateCode in candidates) {
+        final uri = Uri.https(
+          'world.openfoodfacts.org',
+          '/api/v2/product/$candidateCode.json',
+          const {'fields': 'code,product_name,brands,quantity,image_url'},
+        );
+        final response = await _client
+            .get(uri, headers: const {'Accept': 'application/json'})
+            .timeout(const Duration(seconds: 5));
+        if (response.statusCode != 200) continue;
+        final decoded = jsonDecode(response.body);
+        if (decoded is! Map<String, dynamic> || decoded['status'] != 1) {
+          continue;
+        }
+        final rawProduct = decoded['product'];
+        if (rawProduct is! Map<String, dynamic>) continue;
+        final rawName = (rawProduct['product_name'] ?? '').toString().trim();
+        final rawBrand = (rawProduct['brands'] ?? '')
+            .toString()
+            .split(',')
+            .first
+            .trim();
+        final rawQty = (rawProduct['quantity'] ?? '').toString().trim();
+        final rawImg = (rawProduct['image_url'] ?? '').toString().trim();
+        if (rawName.isEmpty) continue;
+
+        final fullName =
+            (rawBrand.isNotEmpty &&
+                !rawName.toLowerCase().contains(rawBrand.toLowerCase()) &&
+                rawName.length <= 24)
+            ? '$rawBrand $rawName'
+            : rawName;
+        return CatalogProduct(
+          id: 'off-$cleanCode',
+          sku: cleanCode,
+          name: fullName,
+          price: 0,
+          currency: 'IDR',
+          quantityText: rawQty.isEmpty ? const [] : <String>[rawQty],
+          imageUrl: rawImg.startsWith('http') ? rawImg : null,
+        );
+      }
+      return null;
+    } catch (_) {
+      return null;
+    }
   }
 
   @override

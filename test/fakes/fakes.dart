@@ -124,6 +124,9 @@ class FakeCatalogApi implements CatalogApi {
   }
 
   @override
+  Future<CatalogProduct?> lookupExternalBarcode(String code) async => null;
+
+  @override
   void clearSearchCache() {
     clearSearchCacheCalls++;
   }

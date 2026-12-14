@@ -326,19 +326,20 @@ class _KatalogScreenState extends State<KatalogScreen> {
                 }
                 return false;
               },
-              child: CustomScrollView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                slivers: [
-                  SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                    sliver: SliverGrid(
+              child: Column(
+                children: [
+                  Expanded(
+                    child: GridView.builder(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                         crossAxisCount: columns,
                         mainAxisSpacing: 10,
                         crossAxisSpacing: 10,
                         mainAxisExtent: 238,
                       ),
-                      delegate: SliverChildBuilderDelegate((context, index) {
+                      itemCount: catalog.items.length,
+                      itemBuilder: (context, index) {
                         final product = catalog.items[index];
                         final inStore = storeIds.contains(product.id);
                         return _CatalogProductCard(
@@ -346,15 +347,14 @@ class _KatalogScreenState extends State<KatalogScreen> {
                           inStore: inStore,
                           onTap: () => _openDetail(product),
                         );
-                      }, childCount: catalog.items.length),
+                      },
                     ),
                   ),
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+                  if (catalog.isLoadingMore || catalog.loadMoreError != null)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
                       child: _buildPaginationFooter(colors, catalog),
                     ),
-                  ),
                 ],
               ),
             );

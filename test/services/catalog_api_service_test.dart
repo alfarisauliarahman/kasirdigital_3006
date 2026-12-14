@@ -266,4 +266,39 @@ void main() {
     final byEan13 = await service.searchProducts('0089686010824');
     expect(byEan13.map((p) => p.id), ['off-0089686010824']);
   });
+
+  test('lookupExternalBarcode uses injected client and retries 12-digit UPC with leading zero', () async {
+    final requestedPaths = <String>[];
+    client = MockClient((request) async {
+      requestedPaths.add(request.url.path);
+      if (request.url.path.endsWith('/0089686010824.json')) {
+        return http.Response(
+          jsonEncode({
+            'status': 1,
+            'product': {
+              'code': '0089686010824',
+              'product_name': 'Mi Goreng',
+              'brands': 'Indomie',
+              'quantity': '85g',
+            },
+          }),
+          200,
+        );
+      }
+      return http.Response(jsonEncode({'status': 0}), 200);
+    });
+    service = HttpCatalogApiService(
+      client: client,
+      baseUrl: 'https://example.test/api',
+    );
+
+    final found = await service.lookupExternalBarcode('089686010824');
+    expect(requestedPaths, [
+      '/api/v2/product/089686010824.json',
+      '/api/v2/product/0089686010824.json',
+    ]);
+    expect(found, isNotNull);
+    expect(found!.name, 'Indomie Mi Goreng');
+    expect(found.sku, '089686010824');
+  });
 }

@@ -1218,11 +1218,11 @@ class _KasirScreenState extends State<KasirScreen> {
 
     final columns = ResponsiveBreakpoints.kasirGridColumns(outerWidth);
     if (columns == 1) {
-      return ListView(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-        children: [
-          for (final product in filtered) ...[
-            _StoreProductCard(
+      final listItems = <Widget>[
+        for (final product in filtered)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: _StoreProductCard(
               product: product,
               quantityInCart: product.id != null
                   ? (cartQuantities[product.id!] ?? 0)
@@ -1238,66 +1238,69 @@ class _KasirScreenState extends State<KasirScreen> {
                   ? null
                   : () => cart.decrement(product.id!),
             ),
-            const SizedBox(height: 10),
-          ],
-          if (_isSearchingCatalog) ...[
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 10),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: colors.accentPrimary,
-                    ),
+          ),
+        if (_isSearchingCatalog)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: colors.accentPrimary,
                   ),
-                  const SizedBox(width: 8),
-                  Flexible(
-                    child: Text(
-                      'Mencari "$trimmedQuery" di katalog...',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTextStyles.captionMeta(colors.textSecondary),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-          if (onlineMatches.isNotEmpty) ...[
-            Padding(
-              padding: const EdgeInsets.fromLTRB(2, 4, 2, 8),
-              child: Text(
-                'Dari Katalog Online (${onlineMatches.length})',
-                style: AppTextStyles.captionMeta(
-                  colors.textSecondary,
-                  weight: FontWeight.w700,
                 ),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    'Mencari "$trimmedQuery" di katalog...',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTextStyles.captionMeta(colors.textSecondary),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        if (onlineMatches.isNotEmpty) ...[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(2, 4, 2, 8),
+            child: Text(
+              'Dari Katalog Online (${onlineMatches.length})',
+              style: AppTextStyles.captionMeta(
+                colors.textSecondary,
+                weight: FontWeight.w700,
               ),
             ),
-            for (final product in onlineMatches) ...[
-              _KasirCatalogMatchCard(
+          ),
+          for (final product in onlineMatches)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: _KasirCatalogMatchCard(
                 product: product,
                 isImporting: _importingCatalogIds.contains(product.id),
                 onOpenDetail: () => _openCatalogDetail(product),
                 onQuickAdd: () => _quickAddCatalogProduct(product),
               ),
-              const SizedBox(height: 10),
-            ],
-          ],
-          if (filtered.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 2),
-              child: Text(
-                'Ketuk atau tahan kartu barang untuk ubah harga atau hapus',
-                textAlign: TextAlign.center,
-                style: AppTextStyles.captionMeta(colors.textSecondary),
-              ),
             ),
         ],
+        if (filtered.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Text(
+              'Ketuk atau tahan kartu barang untuk ubah harga atau hapus',
+              textAlign: TextAlign.center,
+              style: AppTextStyles.captionMeta(colors.textSecondary),
+            ),
+          ),
+      ];
+      return ListView.builder(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        itemCount: listItems.length,
+        itemBuilder: (context, index) => listItems[index],
       );
     }
 

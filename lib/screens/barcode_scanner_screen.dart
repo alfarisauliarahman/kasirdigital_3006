@@ -1,9 +1,7 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:http/http.dart' as http;
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:provider/provider.dart';
 
@@ -154,8 +152,9 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
   ) async {
     CatalogProduct? matched;
 
+    CatalogApi? api;
     try {
-      final api = context.read<CatalogApi>();
+      api = context.read<CatalogApi>();
       final results = await api.searchProducts(code);
       if (!mounted || _searchingSku != code) return;
       for (final candidate in results) {
@@ -165,11 +164,11 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
         }
       }
     } catch (_) {
-      // Fall through to Open Food Facts fallback or missing prompt.
+      // Fall through to external barcode lookup or missing prompt.
     }
 
-    if (matched == null && widget.cameraBuilder == null) {
-      matched = await _fetchOpenFoodFactsProduct(code);
+    if (matched == null && api != null && widget.cameraBuilder == null) {
+      matched = await api.lookupExternalBarcode(code);
       if (!mounted || _searchingSku != code) return;
     }
 
@@ -219,65 +218,6 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
       _lastMatchedProduct = null;
       _lastRawCode = code;
     });
-  }
-
-  Future<CatalogProduct?> _fetchOpenFoodFactsProduct(String code) async {
-    final cleanCode = code.trim();
-    if (!RegExp(r'^\d{8,14}$').hasMatch(cleanCode)) return null;
-    final candidates = <String>[
-      cleanCode,
-      if (cleanCode.length == 12) '0$cleanCode',
-    ];
-    final client = http.Client();
-    try {
-      for (final candidateCode in candidates) {
-        final uri = Uri.https(
-          'world.openfoodfacts.org',
-          '/api/v2/product/$candidateCode.json',
-          const {'fields': 'code,product_name,brands,quantity,image_url'},
-        );
-        final response = await client
-            .get(uri, headers: const {'Accept': 'application/json'})
-            .timeout(const Duration(seconds: 5));
-        if (response.statusCode != 200) continue;
-        final decoded = jsonDecode(response.body);
-        if (decoded is! Map<String, dynamic> || decoded['status'] != 1) {
-          continue;
-        }
-        final rawProduct = decoded['product'];
-        if (rawProduct is! Map<String, dynamic>) continue;
-        final rawName = (rawProduct['product_name'] ?? '').toString().trim();
-        final rawBrand = (rawProduct['brands'] ?? '')
-            .toString()
-            .split(',')
-            .first
-            .trim();
-        final rawQty = (rawProduct['quantity'] ?? '').toString().trim();
-        final rawImg = (rawProduct['image_url'] ?? '').toString().trim();
-        if (rawName.isEmpty) continue;
-
-        final fullName =
-            (rawBrand.isNotEmpty &&
-                !rawName.toLowerCase().contains(rawBrand.toLowerCase()) &&
-                rawName.length <= 24)
-            ? '$rawBrand $rawName'
-            : rawName;
-        return CatalogProduct(
-          id: 'off-$cleanCode',
-          sku: cleanCode,
-          name: fullName,
-          price: 0,
-          currency: 'IDR',
-          quantityText: rawQty.isEmpty ? const [] : <String>[rawQty],
-          imageUrl: rawImg.startsWith('http') ? rawImg : null,
-        );
-      }
-      return null;
-    } catch (_) {
-      return null;
-    } finally {
-      client.close();
-    }
   }
 
   Future<void> _toggleTorch() async {

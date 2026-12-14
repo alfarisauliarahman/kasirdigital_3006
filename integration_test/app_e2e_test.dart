@@ -118,6 +118,9 @@ class _E2eCatalogApi implements CatalogApi {
   }
 
   @override
+  Future<CatalogProduct?> lookupExternalBarcode(String code) async => null;
+
+  @override
   void clearSearchCache() {}
 }
 
